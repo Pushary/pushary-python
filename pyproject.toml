@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pushary"
-version = "2.4.1"
+version = "2.4.2"
 description = "Human-in-the-loop (HITL) for AI agents: ask a person for approvals or answers by push notification."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -38,7 +38,7 @@ dependencies = []
 
 [project.urls]
 Homepage = "https://pushary.com"
-Documentation = "https://pushary.com/docs"
+Documentation = "https://pushary.com/docs/agents/build/quickstart"
 Repository = "https://github.com/Pushary/pushary-python"
 Issues = "https://github.com/Pushary/pushary-python/issues"
 

@@ -10,6 +10,15 @@ dependency (Python standard library only) and targets Python 3.9 and newer.
 - A Pushary Partner plan, from $99 a month. [Start the trial](https://pushary.com/sign-up?from=agent&plan=partner&utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-python&utm_content=partner-start).
 - An API key from [Partner onboarding](https://pushary.com/onboarding/partner?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-python&utm_content=partner-start), set as `PUSHARY_API_KEY`.
 - Your users install the free Pushary app ([iPhone](https://apps.apple.com/us/app/pushary/id6785677563), [Android](https://play.google.com/store/apps/details?id=com.pushary.app)). They never sign up or pay.
+- For [personal reminders](#personal-reminders) on your own phone: the Agent, Agent Pro or Team plan. All plans are on the [pricing page](https://pushary.com/pricing?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-python&utm_content=readme).
+
+## What your users get
+
+1. They open the link from `enroll()` once. It shows your product's name and logo and connects their phone.
+2. When your agent calls `decisions.ask()`, a push notification titled with your product name arrives, such as **Acme needs your approval**. On iPhone, yes or no works from the lock screen. Choices and typed answers open the app.
+3. Your code gets the answer. A denial, an expired question or no answer at all gives `approved` as `False`.
+
+Pushary hosts the phone delivery, the decision record, the webhooks and the [audit log](https://pushary.com/docs/agents/audit-log?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-python&utm_content=readme). Your app keeps its own sign-in, the `external_id` for each user and the action itself.
 
 ## Installation
 
@@ -20,8 +29,8 @@ pip install pushary
 ## API key
 
 The SDK needs your full API key (`pk_xxx.sk_xxx`), which includes the secret
-half. Never expose it in client-side code. Get your key from your
-[Pushary dashboard](https://pushary.com/onboarding/partner?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-python&utm_content=partner-start).
+half. Never expose it in client-side code. Get your key from
+[Partner onboarding](https://pushary.com/onboarding/partner?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-python&utm_content=partner-start).
 
 ```python
 import os
@@ -269,8 +278,17 @@ These keys intentionally differ from 2.0. Do not replay completed operations dur
 ### Upgrading to 2.2
 
 `ApprovalAsk` accepts `context`. The shared approval gate sends it with the decision, so the approver can read what the notification cannot fit, such as a tool's full arguments. Context is part of the approval identity when set. An ask without context keeps the key it had in 2.1, so pending approvals carry over.
+
 ## Personal reminders
 
 On an active Agent workspace, `client.reminders.schedule("Check the deploy", in_minutes=30)` saves a one-time reminder that survives the agent exiting. Use `at` with an explicit UTC offset for calendar times, up to 30 days away. `client.reminders.list()` lists your pending reminders; `client.reminders.cancel(reminder_id)` cancels one before dispatch starts. Confirm the returned `reminder.fireAt`. Delivery requires a connected phone and can be about a minute late. These personal reminders do not schedule agent work or Partner customer campaigns.
 
 Personal reminder bodies must fit 180 UTF-16 units after secret redaction (most emoji use two); titles must fit 100. Oversized text is rejected. Listing and cancelling accepted reminders remain available when billing access closes.
+
+## Links
+
+- [Human in the loop for AI agents](https://pushary.com/human-in-the-loop?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-python&utm_content=readme), with one page per framework.
+- [Builder quickstart](https://pushary.com/docs/agents/build/quickstart?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-python&utm_content=readme), with Python and TypeScript, and the full [Partner guide](https://pushary.com/docs/agents/embed?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-python&utm_content=readme).
+- [Partner plan](https://pushary.com/partners?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-python&utm_content=readme), from $99 a month.
+- [Browser demo](https://pushary.com/try?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-python&utm_content=readme) of one approval.
+- Built on this SDK: the [LangGraph](https://github.com/Pushary/pushary-langgraph), [CrewAI](https://github.com/Pushary/pushary-crewai) and [Haystack](https://github.com/Pushary/pushary-haystack) adapters. The TypeScript version is [`@pushary/server`](https://github.com/Pushary/pushary-server).
