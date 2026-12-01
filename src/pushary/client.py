@@ -8,6 +8,7 @@ instance across calls.
 from __future__ import annotations
 
 import json
+import time
 import urllib.error
 import urllib.request
 from typing import Any, Dict, Optional
@@ -17,6 +18,7 @@ from .decisions import DecisionsResource
 from .keys import KeysResource
 from .reminders import RemindersResource
 from .errors import PusharyError
+from ._polling import parse_retry_after_seconds
 
 DEFAULT_BASE_URL = "https://pushary.com/api/v1/server"
 
@@ -298,7 +300,13 @@ class PusharyServer:
                     message = fallback
         except Exception:
             message = None
-        return PusharyError(message or f"HTTP {status}", status=status, body=body)
+        retry_after = exc.headers.get("Retry-After") if exc.headers else None
+        return PusharyError(
+            message or f"HTTP {status}",
+            status=status,
+            body=body,
+            retry_after_seconds=parse_retry_after_seconds(retry_after, time.time()),
+        )
 
     @staticmethod
     def _parse_json(raw: bytes) -> Dict[str, Any]:

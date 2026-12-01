@@ -35,6 +35,7 @@ class CreateDecisionResponse(TypedDict, total=False):
     question: str
     type: DecisionType
     decisionPageUrl: str
+    approvalUrl: str
     pollUrl: str
     expiresInSeconds: int
     status: DecisionStatus
@@ -72,4 +73,4 @@ class WebhookSecretResponse(TypedDict, total=False):
     ``decisions.rotate_webhook_secret``.
     """
 
-    secret: str
+    webhookSecret: str

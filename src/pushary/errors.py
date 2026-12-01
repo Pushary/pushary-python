@@ -23,11 +23,15 @@ class PusharyError(Exception):
         message: str,
         status: Optional[int] = None,
         body: Optional[Dict[str, Any]] = None,
+        retry_after_seconds: Optional[float] = None,
+        decision_id: Optional[str] = None,
     ) -> None:
         super().__init__(message)
         self.message = message
         self.status = status
         self.body = body or {}
+        self.retry_after_seconds = retry_after_seconds
+        self.decision_id = decision_id
 
     def __repr__(self) -> str:
         return f"PusharyError(status={self.status!r}, message={self.message!r})"

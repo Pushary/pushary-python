@@ -9,7 +9,14 @@ import uuid
 from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import quote
 
+from ._polling import (
+    TRANSPORT_FAILURES,
+    failed_poll_delay_seconds,
+    is_transient_poll_failure,
+    pending_poll_delay_seconds,
+)
 from ._util import is_approved
+from .errors import PusharyError
 
 RequestFn = Callable[..., Dict[str, Any]]
 
@@ -53,6 +60,7 @@ class DecisionsResource:
         idempotency_key: Optional[str] = None,
         powered_by: Optional[bool] = None,
         require_reachable: Optional[bool] = None,
+        approval_url: Optional[bool] = None,
         request_timeout_seconds: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Create a decision and ask one end-user to approve it.
@@ -71,6 +79,8 @@ class DecisionsResource:
         ``require_reachable``, when True, makes this raise (HTTP 409) instead of
         opening a decision for an end-user with no enrolled device or push
         subscription, so an unreachable user fails fast rather than silently.
+        ``approval_url``, when True with an ``external_id`` and a full-access key,
+        adds a short-lived ``approvalUrl`` to the result that you deliver yourself.
 
         Returns a dict with ``decisionId``, ``pollUrl``, ``decisionPageUrl``, the
         current ``status``, and (for a decision addressed to an end-user)
@@ -100,6 +110,7 @@ class DecisionsResource:
             "idempotencyKey": idempotency_key,
             "poweredBy": powered_by,
             "requireReachable": require_reachable,
+            "approvalUrl": approval_url,
         }
         for key, value in optional.items():
             if value is not None:
@@ -128,6 +139,7 @@ class DecisionsResource:
         powered_by: Optional[bool] = None,
         callback_url: Optional[str] = None,
         require_reachable: Optional[bool] = None,
+        approval_url: Optional[bool] = None,
         timeout_seconds: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Create a decision and block until the human answers or the deadline passes.
@@ -146,7 +158,8 @@ class DecisionsResource:
 
         Returns a dict with ``decisionId``, ``status``, ``answered``, ``value``,
         ``type``, and a fail-closed ``approved`` flag (true only when answered and,
-        for a confirm, affirmative).
+        for a confirm, affirmative). With ``approval_url=True`` it also carries the
+        ``approvalUrl`` the create response returned, when there is one.
         """
 
         budget = max(0.0, _DEFAULT_ASK_TIMEOUT_SECONDS if timeout_seconds is None else float(timeout_seconds))
@@ -171,6 +184,7 @@ class DecisionsResource:
             powered_by=powered_by,
             callback_url=callback_url,
             require_reachable=require_reachable,
+            approval_url=approval_url,
             idempotency_key=key,
             wait=False,
             request_timeout_seconds=budget or 65.0,
@@ -182,17 +196,31 @@ class DecisionsResource:
         value = created.get("value")
         resolved_type = created.get("type") or type
 
-        while status == "pending" and decision_id and time.monotonic() < deadline:
-            remaining = deadline - time.monotonic()
+        consecutive_failures = 0
+        while status == "pending" and decision_id:
+            poll_started_at = time.monotonic()
+            remaining = deadline - poll_started_at
+            if remaining <= 0:
+                break
             wait_seconds = max(1, min(_POLL_WINDOW_SECONDS, int(remaining) + 1))
             try:
                 polled = self.get(decision_id, wait=wait_seconds, request_timeout_seconds=remaining)
-            except TimeoutError:
-                break
-            status = polled.get("status", status)
-            answered = bool(polled.get("answered"))
-            value = polled.get("value")
-            resolved_type = polled.get("type") or resolved_type
+            except (PusharyError, *TRANSPORT_FAILURES) as error:
+                if not is_transient_poll_failure(error):
+                    if isinstance(error, PusharyError):
+                        error.decision_id = decision_id
+                    raise
+                consecutive_failures += 1
+                next_poll_delay = failed_poll_delay_seconds(error, consecutive_failures)
+            else:
+                consecutive_failures = 0
+                status = polled.get("status", status)
+                answered = bool(polled.get("answered"))
+                value = polled.get("value")
+                resolved_type = polled.get("type") or resolved_type
+                next_poll_delay = pending_poll_delay_seconds(time.monotonic() - poll_started_at)
+            if status == "pending":
+                time.sleep(max(0.0, min(next_poll_delay, deadline - time.monotonic())))
 
         return {
             "decisionId": decision_id,
@@ -206,6 +234,7 @@ class DecisionsResource:
             "reachable": created.get("reachable"),
             "reachableChannels": created.get("reachableChannels"),
             "deviceCount": created.get("deviceCount"),
+            **({"approvalUrl": created["approvalUrl"]} if created.get("approvalUrl") else {}),
         }
 
     def get(self, decision_id: str, *, wait: Optional[int] = None, request_timeout_seconds: Optional[float] = None) -> Dict[str, Any]:

@@ -28,7 +28,7 @@ pip install pushary
 
 ## API key
 
-The SDK needs your full API key (`pk_xxx.sk_xxx`), which includes the secret
+The SDK needs your full API key (`pk_xxx.xxx`), which includes the secret
 half. Never expose it in client-side code. Get your key from
 [Partner onboarding](https://pushary.com/onboarding/partner?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-python&utm_content=partner-start).
 
@@ -196,8 +196,8 @@ cannot slip past the check.
 Fetch or rotate the secret from the SDK:
 
 ```python
-secret = pushary.decisions.get_webhook_secret()
-rotated = pushary.decisions.rotate_webhook_secret()
+secret = pushary.decisions.get_webhook_secret()["webhookSecret"]
+rotated = pushary.decisions.rotate_webhook_secret()["webhookSecret"]
 ```
 
 A Flask handler that verifies the signature and resumes your work:
@@ -259,7 +259,7 @@ MIT. See `LICENSE`.
 
 Pass an `idempotency_key` tied to your run and step when retrying one operation. Without it, each blocking ask creates a fresh decision. Shared adapter durable creates require an explicit key and fail before sending if it is absent.
 
-The local wait budget starts before creation; each HTTP operation receives the remaining timeout. Python uses urllib socket timeouts, which bound blocking I/O rather than guaranteeing an exact wall-clock deadline during a continuously streaming response. A creation timeout raises; retry using the same key to recover. A polling timeout returns the known pending decision for later retrieval. Zero retains create-only behavior.
+The local wait budget starts before creation; each HTTP operation receives the remaining timeout. Python uses urllib socket timeouts, which bound blocking I/O rather than guaranteeing an exact wall-clock deadline during a continuously streaming response. A creation timeout raises; retry using the same key to recover. A polling timeout returns the known pending decision for later retrieval. While polling, a network failure, 429 or 5xx is retried until the deadline, honouring `Retry-After`. Any other API error raises a `PusharyError` whose `decision_id` names the decision that is still open. Zero retains create-only behavior.
 
 For select/input decisions, `approved` means answered, not permission for an action. Use a confirm question for approval gates and inspect actual values for other question types.
 
