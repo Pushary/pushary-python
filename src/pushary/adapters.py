@@ -15,7 +15,7 @@ import os
 import uuid
 from typing import Any, Callable, Dict, List, Optional
 
-from ._util import deterministic_key, is_approved
+from ._util import DENIED_STOPPED, deterministic_key, is_approved
 from .client import PusharyServer
 from .errors import PusharyError
 from .webhook import parse_decision_callback, verify_webhook_signature
@@ -29,6 +29,7 @@ __all__ = [
     "default_protect_question",
     "DENIED_BY_POLICY",
     "DENIED_REFUSED",
+    "DENIED_STOPPED",
     "DENIED_UNANSWERED",
     "REFUSED_REPLAY",
     "UNBOUND_APPROVAL",
@@ -171,6 +172,8 @@ def is_affirmative(answer: Optional[str]) -> bool:
 def describe_answer(type: str, result: Dict[str, Any]) -> str:
     """Turn a decision outcome into an unambiguous instruction for the model."""
 
+    if result.get("status") == "stopped":
+        return DENIED_STOPPED
     if not result.get("answered"):
         return (
             f"No answer (status: {result.get('status')}). "
@@ -301,19 +304,24 @@ class ApprovalDecision:
     retains a minimal ask — and a caller that rebuilt it would send
     a subject the record does not hold and be refused for its own approval.
     ``None`` only from a server too old to name the authorization.
+
+    ``stopped`` is true when the kill switch refused the ask: end the turn, not
+    just this call.
     """
 
-    __slots__ = ("approved", "reason", "authorization")
+    __slots__ = ("approved", "reason", "authorization", "stopped")
 
     def __init__(
         self,
         approved: bool,
         reason: Optional[str] = None,
         authorization: Optional[Dict[str, Any]] = None,
+        stopped: bool = False,
     ) -> None:
         self.approved = approved
         self.reason = reason
         self.authorization = authorization
+        self.stopped = stopped
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"ApprovalDecision(approved={self.approved!r}, reason={self.reason!r})"
@@ -492,6 +500,7 @@ class AdapterKernel:
         expires_in_seconds: Optional[int] = None,
         require_reachable: Optional[bool] = None,
         callback_url: Optional[str] = None,
+        approval_url: Optional[bool] = None,
         timeout_seconds: Optional[float] = None,
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
@@ -519,6 +528,7 @@ class AdapterKernel:
             expires_in_seconds=expires_in_seconds,
             require_reachable=require_reachable,
             callback_url=callback_url,
+            approval_url=approval_url,
             timeout_seconds=timeout_seconds,
             # The node/step name doubles as the action label. The default is not
             # sent: grouping every unnamed ask across every framework under one
@@ -548,13 +558,15 @@ class AdapterKernel:
         presentation: Optional[Dict[str, Any]] = None,
         expires_in_seconds: Optional[int] = None,
         require_reachable: Optional[bool] = None,
+        approval_url: Optional[bool] = None,
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Durable create: open a decision with a ``callback_url`` and return at once.
 
         For a framework that parks its run and resumes on the webhook. Requires
-        an explicit idempotency_key tied to the run and step.
+        an explicit idempotency_key tied to the run and step. On ``status``
+        "stopped" no decision was opened and no callback will come, so do not park.
         """
 
         if not idempotency_key or not idempotency_key.strip():
@@ -575,6 +587,7 @@ class AdapterKernel:
             expires_in_seconds=expires_in_seconds,
             require_reachable=require_reachable,
             callback_url=callback_url,
+            approval_url=approval_url,
             tool_name=node if node != _DEFAULT_NODE else None,
             idempotency_key=idempotency_key,
             wait=False,
@@ -586,6 +599,7 @@ class AdapterKernel:
             "reachable": created.get("reachable"),
             "reachableChannels": created.get("reachableChannels"),
             "deviceCount": created.get("deviceCount"),
+            **({"approvalUrl": created["approvalUrl"]} if created.get("approvalUrl") else {}),
         }
 
     def create_gate(
@@ -716,6 +730,8 @@ class AdapterKernel:
                         parameters=subject.get("parameters"),
                     ),
                 )
+            if result.get("status") == "stopped":
+                return ApprovalDecision(False, DENIED_STOPPED, stopped=True)
             reason = DENIED_REFUSED if result.get("answered") else DENIED_UNANSWERED
             return ApprovalDecision(False, reason)
 

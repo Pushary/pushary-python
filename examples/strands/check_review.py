@@ -53,6 +53,9 @@ def transport(db, request, **kwargs):
         body = json.loads(request.data)
         assert body["externalId"] == "customer_1" and body["type"] == "confirm"
         assert body["wait"] is False and body["requireReachable"] is True
+        if db.endswith("stopped.sqlite"):
+            return io.BytesIO(encoded({"decisionId": "never-stored", "status": "stopped", "answered": False,
+                                       "type": "confirm"}).encode())
         with sqlite3.connect(db) as conn:
             conn.execute("INSERT OR IGNORE INTO decisions VALUES(?,?)",
                          (body["idempotencyKey"], encoded(dict(body, decisionId="decision_1", status="pending",
@@ -131,6 +134,14 @@ class ReviewChecks(unittest.TestCase):
     def effects(self):
         with sqlite3.connect(self.db) as conn:
             return conn.execute("SELECT count(*) FROM effects").fetchone()[0]
+
+    def test_a_stopped_agent_saves_no_decision_to_wait_on(self):
+        stopped = str(Path(self.tmp.name) / "stopped.sqlite")
+        result = subprocess.run([sys.executable, __file__, "start", stopped, ""], capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("no decision was opened", result.stderr)
+        with sqlite3.connect(stopped) as conn:
+            self.assertEqual(conn.execute("SELECT phase,decision_id FROM reviews").fetchall(), [("pending", None)])
 
     def test_restart_approval_and_duplicate(self):
         self.answer()

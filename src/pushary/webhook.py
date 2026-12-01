@@ -13,6 +13,11 @@ import hmac
 import json
 from typing import Any, Dict, Optional, Union
 
+try:
+    from typing import Literal, TypedDict
+except ImportError:  # pragma: no cover
+    from typing_extensions import Literal, TypedDict  # type: ignore
+
 SIGNATURE_HEADER = "X-Pushary-Signature"
 """Name of the header that carries the signature on inbound webhooks."""
 
@@ -85,3 +90,49 @@ def parse_decision_callback(raw_body: Union[str, bytes]) -> Optional[Dict[str, A
     if isinstance(context, str):
         result["context"] = context
     return result
+
+
+class EnrollmentEvent(TypedDict):
+    """Body of an event sent to your events URL.
+
+    ``channel`` is "phone" or "mac". Later releases may add more.
+    """
+
+    event: Literal["enrollment.disconnected"]
+    eventId: str
+    externalId: str
+    channel: str
+    occurredAt: str
+
+
+def _text_field(body: Dict[str, Any], field: str) -> Optional[str]:
+    value = body.get(field)
+    return value if isinstance(value, str) and value else None
+
+
+def parse_enrollment_event(raw_body: Union[str, bytes]) -> Optional[EnrollmentEvent]:
+    """Parse a verified events URL body, or None if it is not a disconnect event.
+
+    Verify the signature FIRST with ``verify_webhook_signature``. Retries repeat
+    the same ``eventId``.
+    """
+
+    try:
+        parsed = json.loads(raw_body)
+    except (ValueError, UnicodeDecodeError):
+        return None
+    if not isinstance(parsed, dict) or parsed.get("event") != "enrollment.disconnected":
+        return None
+    event_id = _text_field(parsed, "eventId")
+    external_id = _text_field(parsed, "externalId")
+    channel = _text_field(parsed, "channel")
+    occurred_at = _text_field(parsed, "occurredAt")
+    if event_id is None or external_id is None or channel is None or occurred_at is None:
+        return None
+    return {
+        "event": "enrollment.disconnected",
+        "eventId": event_id,
+        "externalId": external_id,
+        "channel": channel,
+        "occurredAt": occurred_at,
+    }

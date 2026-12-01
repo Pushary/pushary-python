@@ -154,6 +154,15 @@ class AskPollingTests(unittest.TestCase):
         self.ask([long_poll(50), APPROVED], 120)
         self.assertEqual(self.server.poll_times, [0, 50])
 
+    def test_a_stopped_create_is_unapproved_and_never_polled(self):
+        stopped = {**PENDING, "decisionId": "never-stored", "status": "stopped", "handoffAction": "stop"}
+        result = self.ask([APPROVED], 30, created=stopped)
+        self.assertEqual(
+            (result["status"], result["answered"], result["value"], result["approved"]),
+            ("stopped", False, None, False),
+        )
+        self.assertEqual((len(self.server.creates), self.server.poll_times), (1, []))
+
     def test_approval_url_is_requested_and_returned(self):
         link = "https://pushary.com/decide/d1?grant=g"
         result = self.ask([], 5, created={**APPROVED, "approvalUrl": link}, external_id="u", approval_url=True)

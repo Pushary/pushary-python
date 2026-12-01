@@ -7,8 +7,10 @@ import hmac
 import json
 import os
 import unittest
+from typing import get_args
+from unittest import mock
 
-from pushary import adapters
+from pushary import CreatedDecisionStatus, DecisionStatus, PusharyServer, adapters, is_approved
 from pushary.errors import PusharyError
 from pushary.adapters import (
     AdapterKernel,
@@ -914,7 +916,83 @@ class ExactGateIdentityTests(unittest.TestCase):
         self.assertEqual(len({decision_fingerprint(value) for value in values}), len(values))
 
 
+STOPPED = {"decisionId": "never-stored", "status": "stopped", "answered": False, "approved": False, "value": None}
+
+
+class StoppedTests(unittest.TestCase):
+    def test_the_gate_denies_with_the_stop_not_with_silence(self):
+        with WithFakeClient(FakeClient(decisions=FakeDecisions(ask_result=STOPPED))):
+            decision = kernel.create_gate()(ApprovalAsk(
+                tool_name="refund", call_id="c", session_id="s", question="Go?", external_id="u",
+            ))
+        self.assertEqual(
+            (decision.approved, decision.reason, decision.stopped, decision.authorization),
+            (False, adapters.DENIED_STOPPED, True, None),
+        )
+
+    def test_an_ordinary_denial_is_not_a_stop(self):
+        with WithFakeClient(FakeClient(decisions=FakeDecisions(ask_result={"answered": True, "approved": False}))):
+            decision = kernel.create_gate()(ApprovalAsk(
+                tool_name="refund", call_id="c", session_id="s", question="Go?", external_id="u",
+            ))
+        self.assertEqual((decision.reason, decision.stopped), (adapters.DENIED_REFUSED, False))
+
+    def test_a_protected_action_never_runs(self):
+        client = FakeClient(decisions=FakeDecisions(ask_result=STOPPED))
+        ran = []
+        with WithFakeClient(client):
+            outcome = kernel.create_protect()(
+                "refund.create", lambda: ran.append(1), external_id="u", call_id="c", run_id="r",
+            )
+        self.assertEqual((outcome.ok, outcome.reason, ran, client.consume_calls), (False, adapters.DENIED_STOPPED, [], []))
+
+    def test_a_durable_create_reports_it(self):
+        with WithFakeClient(FakeClient(decisions=FakeDecisions(create_result=STOPPED))):
+            created = kernel.create_durable_decision("Go?", external_id="u", idempotency_key="k")
+        self.assertEqual(created["status"], "stopped")
+
+    def test_the_model_is_told_it_was_stopped(self):
+        for kind in ("confirm", "select", "input"):
+            self.assertEqual(describe_answer(kind, STOPPED), adapters.DENIED_STOPPED)
+
+    def test_no_value_makes_it_an_approval(self):
+        for kind in ("confirm", "select", "input"):
+            self.assertFalse(is_approved("stopped", kind, "yes"))
+
+    def test_authorize_fails_closed_and_names_no_decision(self):
+        client = PusharyServer(api_key="pk_test.sk_test")
+        with mock.patch.object(client, "evaluate_authorization", return_value=evaluated()), mock.patch.object(
+            client.decisions, "ask", return_value=STOPPED
+        ):
+            result = client.authorize("refund.create")
+        self.assertEqual(
+            (result["approved"], result["reason"], result["decisionId"]), (False, adapters.DENIED_STOPPED, None)
+        )
+
+
+class CreatedStatusTypeTests(unittest.TestCase):
+    def test_only_creates_can_report_stopped(self):
+        self.assertEqual(set(get_args(CreatedDecisionStatus)), {*get_args(DecisionStatus), "stopped"})
+        self.assertNotIn("stopped", get_args(DecisionStatus))
+
+
 class ReviewTransportTests(unittest.TestCase):
+    def test_the_approval_link_is_requested_and_returned(self):
+        link = "https://pushary.com/decide/d1?grant=g"
+        result = {"decisionId": "d1", "status": "pending", "approvalUrl": link}
+        client = FakeClient(decisions=FakeDecisions(ask_result=result, create_result=result))
+        with WithFakeClient(client):
+            asked = kernel.ask_human("Go?", external_id="u", approval_url=True)
+            created = kernel.create_durable_decision("Go?", external_id="u", idempotency_key="k", approval_url=True)
+        self.assertEqual((asked["approvalUrl"], created["approvalUrl"]), (link, link))
+        for sent in (client.decisions.ask_calls[0], client.decisions.create_calls[0]):
+            self.assertIs(sent["approval_url"], True)
+
+    def test_the_approval_link_is_absent_when_the_server_sent_none(self):
+        with WithFakeClient(FakeClient(decisions=FakeDecisions(create_result={"decisionId": "d1", "status": "pending"}))):
+            created = kernel.create_durable_decision("Go?", external_id="u", idempotency_key="k")
+        self.assertNotIn("approvalUrl", created)
+
     def test_shared_helpers_forward_review_and_delivery_fields(self):
         fields = {
             "tool_target": "order_1", "actor": "support", "environment": "production",

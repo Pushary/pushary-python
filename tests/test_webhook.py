@@ -2,11 +2,13 @@
 
 import hashlib
 import hmac
+import json
 import unittest
 
 from pushary import (
     SIGNATURE_HEADER,
     parse_decision_callback,
+    parse_enrollment_event,
     verify_webhook_signature,
 )
 
@@ -91,6 +93,33 @@ class ParseDecisionCallbackTests(unittest.TestCase):
     def test_rejects_non_json(self):
         self.assertIsNone(parse_decision_callback("not json"))
         self.assertIsNone(parse_decision_callback("[1,2,3]"))
+
+
+class ParseEnrollmentEventTests(unittest.TestCase):
+    EVENT = {
+        "event": "enrollment.disconnected",
+        "eventId": "evt_1",
+        "externalId": "customer_7",
+        "channel": "phone",
+        "occurredAt": "2026-12-01T10:00:00.000Z",
+    }
+
+    def test_parses_text_and_bytes_and_drops_unknown_fields(self):
+        body = json.dumps({**self.EVENT, "later": True})
+        self.assertEqual(parse_enrollment_event(body), self.EVENT)
+        self.assertEqual(parse_enrollment_event(body.encode("utf-8")), self.EVENT)
+
+    def test_rejects_another_event_and_bad_fields(self):
+        self.assertIsNone(parse_enrollment_event(json.dumps({**self.EVENT, "event": "enrollment.connected"})))
+        for field in self.EVENT:
+            self.assertIsNone(parse_enrollment_event(json.dumps({**self.EVENT, field: None})))
+            self.assertIsNone(parse_enrollment_event(json.dumps({**self.EVENT, field: 7})))
+        for body in ("not json", "null", "[1]", b"\xff"):
+            self.assertIsNone(parse_enrollment_event(body))
+
+    def test_never_mistaken_for_a_decision_callback(self):
+        self.assertIsNone(parse_decision_callback(json.dumps(self.EVENT)))
+        self.assertIsNone(parse_enrollment_event('{"correlationId":"c_1","answer":"yes"}'))
 
 
 if __name__ == "__main__":

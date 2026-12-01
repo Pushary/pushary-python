@@ -174,6 +174,27 @@ elif result["status"] == "expired":
     print("The decision expired before anyone answered.")
 ```
 
+### When the agent was stopped
+
+If the workspace kill switch is on, `create` and `ask` return `status` `"stopped"`
+with `answered` False. No decision was opened and nobody was asked. The
+`decisionId` in that result names nothing: do not poll, answer or cancel it, and do
+not park a run on a callback. `ask` returns at once and `approved` is False. End the
+turn.
+
+```python
+decision = pushary.decisions.create("Refund order 42?", external_id="user_123")
+if decision["status"] == "stopped":
+    raise RuntimeError(decision["hint"])
+```
+
+The type is `CreatedDecisionStatus`. When you upgrade, an exhaustive `match` over a
+`create` or `ask` status needs a new case, and a variable, field or parameter typed
+`DecisionStatus` that receives that status must become `CreatedDecisionStatus`. `get`
+never returns it and keeps `DecisionStatus`. A `get` with `wait`, on a decision that
+was open when the agent was stopped, can return `cancelled` with `handoffAction`
+`"stop"`.
+
 ### Answer or cancel on their behalf
 
 If your own interface collected the answer, record it so any waiting call
@@ -225,6 +246,12 @@ def pushary_webhook():
     return "", 204
 ```
 
+Set an events URL in **Agent settings > Webhooks** to learn when an end user
+disconnects. Verify it with the same secret, then call
+`parse_enrollment_event(request.data)`. It returns `event`, `eventId`,
+`externalId`, `channel` and `occurredAt`, or `None` for any other body. Retries
+repeat the same `eventId`.
+
 `request.data` is the raw request body Flask captured, which is exactly what the
 signature was computed over. Do not re-serialize the parsed JSON before
 verifying.
@@ -273,7 +300,7 @@ Shared approval gates now bind decision identity to the customer, session, tool 
 
 These keys intentionally differ from 2.0. Do not replay completed operations during upgrade or silently migrate an old approval onto a new key. Drain pending runs on their original version, or explicitly request fresh review while preserving your application's operation idempotency. `policy=False` now records the full subject and presentation on the human decision; a failed legacy policy endpoint retains the prior minimal fallback for compatibility.
 
-`decisions.create` and `decisions.ask` accept `presentation`, using the existing server-validated shape with `label`, `effect`, optional `risk`, and `changes` that reference keys in `parameters`. Shared `ask_human` and `create_durable_decision` helpers forward that field plus target, actor, environment, parameters, placeholder, expiry, reachability, and callback settings. Parameter values remain the source of truth for display; presentation changes name a parameter rather than carrying a second copy of its value.
+`decisions.create` and `decisions.ask` accept `presentation`, using the existing server-validated shape with `label`, `effect`, optional `risk`, and `changes` that reference keys in `parameters`. Shared `ask_human` and `create_durable_decision` helpers forward that field plus `approval_url`, target, actor, environment, parameters, placeholder, expiry, reachability, and callback settings. Parameter values remain the source of truth for display; presentation changes name a parameter rather than carrying a second copy of its value.
 
 ### Upgrading to 2.2
 

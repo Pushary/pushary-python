@@ -10,6 +10,7 @@ from __future__ import annotations
 from ._types import (
     CancelDecisionResponse,
     CreateDecisionResponse,
+    CreatedDecisionStatus,
     Decision,
     DecisionStatus,
     DecisionType,
@@ -21,9 +22,15 @@ from .decisions import DecisionsResource
 from .keys import KeysResource
 from .reminders import RemindersResource
 from .errors import PusharyError
-from .webhook import SIGNATURE_HEADER, parse_decision_callback, verify_webhook_signature
+from .webhook import (
+    SIGNATURE_HEADER,
+    EnrollmentEvent,
+    parse_decision_callback,
+    parse_enrollment_event,
+    verify_webhook_signature,
+)
 
-__version__ = "2.5.0"
+__version__ = "2.6.0"
 
 __all__ = [
     "PusharyServer",
@@ -33,12 +40,15 @@ __all__ = [
     "PusharyError",
     "verify_webhook_signature",
     "parse_decision_callback",
+    "parse_enrollment_event",
+    "EnrollmentEvent",
     "SIGNATURE_HEADER",
     "deterministic_key",
     "is_approved",
     "Decision",
     "DecisionType",
     "DecisionStatus",
+    "CreatedDecisionStatus",
     "CreateDecisionResponse",
     "CancelDecisionResponse",
     "WebhookSecretResponse",

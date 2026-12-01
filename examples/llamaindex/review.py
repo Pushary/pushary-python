@@ -109,6 +109,8 @@ class CustomerReview(Workflow):
             external_id=b["customer"], type="confirm", wait=False,
             context="llamaindex:" + row["fingerprint"], require_reachable=True,
             expires_in_seconds=b["expires"], idempotency_key="llamaindex-" + row["fingerprint"])
+        if decision.get("status") == "stopped":
+            raise RuntimeError("The agent was stopped in Pushary, so no decision was opened")
         decision_id = decision.get("decisionId")
         if not isinstance(decision_id, str) or not decision_id:
             raise ValueError("Missing decision ID")

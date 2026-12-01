@@ -21,6 +21,14 @@ DecisionType = Literal["confirm", "select", "input"]
 DecisionStatus = Literal["pending", "answered", "expired", "cancelled"]
 """Lifecycle state of a decision."""
 
+CreatedDecisionStatus = Literal["pending", "answered", "expired", "cancelled", "stopped"]
+"""What ``decisions.create`` and ``decisions.ask`` can report.
+
+``stopped`` means the workspace kill switch refused the create: no decision was
+opened and nobody was asked. It is terminal and never an approval. Reading a
+decision (``get``, ``answer``, ``cancel``) never returns it.
+"""
+
 
 class CreateDecisionResponse(TypedDict, total=False):
     """Shape returned by ``decisions.create``.
@@ -29,6 +37,9 @@ class CreateDecisionResponse(TypedDict, total=False):
     ``answered`` False. With ``wait`` it may already carry the resolved
     ``value`` when the human answered inside the window, or a ``hint`` telling
     you to poll ``pollUrl`` if it did not.
+
+    On ``status`` "stopped" the ``decisionId`` names no stored decision, so there
+    is nothing to poll, answer or cancel, and ``handoffAction`` is "stop".
     """
 
     decisionId: str
@@ -38,14 +49,19 @@ class CreateDecisionResponse(TypedDict, total=False):
     approvalUrl: str
     pollUrl: str
     expiresInSeconds: int
-    status: DecisionStatus
+    status: CreatedDecisionStatus
     answered: bool
     value: Optional[str]
     hint: str
+    handoffAction: Literal["stop"]
 
 
 class Decision(TypedDict, total=False):
-    """Shape returned by ``decisions.get``, the durable view of one decision."""
+    """Shape returned by ``decisions.get``, the durable view of one decision.
+
+    A ``get`` with ``wait`` that returns ``cancelled`` because the agent was stopped
+    can carry ``handoffAction`` "stop" and a ``hint``.
+    """
 
     decisionId: str
     status: DecisionStatus
@@ -58,6 +74,8 @@ class Decision(TypedDict, total=False):
     createdAt: str
     answeredAt: Optional[str]
     expiresAt: Optional[str]
+    handoffAction: Literal["stop"]
+    hint: str
 
 
 class CancelDecisionResponse(TypedDict, total=False):

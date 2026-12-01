@@ -7,6 +7,11 @@ from __future__ import annotations
 import hashlib
 from typing import Optional, Sequence
 
+DENIED_STOPPED = (
+    "This agent was stopped in Pushary, so nobody was asked. "
+    "Stop what you are doing and end your turn."
+)
+
 _AFFIRMATIVE = frozenset(
     {"yes", "y", "approve", "approved", "ok", "okay", "confirm", "accept", "true"}
 )
@@ -30,7 +35,7 @@ def is_approved(status: str, type_: Optional[str], value: Optional[str]) -> bool
 
     A ``confirm`` decision is approved only on an affirmative answer. A
     ``select`` or ``input`` decision counts as approved once it is answered.
-    Anything not answered (pending, expired, or cancelled) is not approved.
+    Anything not answered (pending, expired, cancelled, or stopped) is not approved.
     """
 
     if status != "answered":

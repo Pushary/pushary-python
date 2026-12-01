@@ -19,6 +19,7 @@ from .keys import KeysResource
 from .reminders import RemindersResource
 from .errors import PusharyError
 from ._polling import parse_retry_after_seconds
+from ._util import DENIED_STOPPED
 
 DEFAULT_BASE_URL = "https://pushary.com/api/v1/server"
 
@@ -114,8 +115,8 @@ class PusharyServer:
         silently authorize a business action. Anything no rule names goes to a
         person.
 
-        Returns a dict with ``approved`` (fail-closed: False for a denial and for
-        an unanswered ask), ``resolvedBy`` ("policy" or "human"), ``policy``,
+        Returns a dict with ``approved`` (fail-closed: False for a denial, for
+        an unanswered ask and for a stopped agent), ``resolvedBy`` ("policy" or "human"), ``policy``,
         ``reason``, ``decisionId`` and ``authorizationId``. Requires the Partner
         plan.
         """
@@ -163,6 +164,8 @@ class PusharyServer:
             reason = "A person approved it."
         elif answer.get("answered"):
             reason = "A person denied it."
+        elif answer.get("status") == "stopped":
+            reason = DENIED_STOPPED
         else:
             reason = "Nobody answered, so this was not approved."
         return {
@@ -170,7 +173,7 @@ class PusharyServer:
             "resolvedBy": "human",
             "policy": evaluation.get("policy"),
             "reason": reason,
-            "decisionId": answer.get("decisionId"),
+            "decisionId": None if answer.get("status") == "stopped" else answer.get("decisionId"),
             "authorizationId": None,
         }
 

@@ -160,6 +160,8 @@ class DecisionsResource:
         ``type``, and a fail-closed ``approved`` flag (true only when answered and,
         for a confirm, affirmative). With ``approval_url=True`` it also carries the
         ``approvalUrl`` the create response returned, when there is one.
+        ``status`` is "stopped" when the workspace kill switch refused the create:
+        no decision was opened, so the ``decisionId`` is not one to poll.
         """
 
         budget = max(0.0, _DEFAULT_ASK_TIMEOUT_SECONDS if timeout_seconds is None else float(timeout_seconds))
