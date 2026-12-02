@@ -25,6 +25,13 @@ RequestFn = Callable[..., Dict[str, Any]]
 _POLL_WINDOW_SECONDS = 50
 _DEFAULT_ASK_TIMEOUT_SECONDS = 55.0
 
+
+def _ask_status_of_polled_decision(polled: Dict[str, Any], previous: str) -> str:
+    if polled.get("handoffAction") == "stop":
+        return "stopped"
+    return polled.get("status", previous)
+
+
 class DecisionsResource:
     """Ask a specific end-user to approve something, then resume on their answer.
 
@@ -161,7 +168,9 @@ class DecisionsResource:
         for a confirm, affirmative). With ``approval_url=True`` it also carries the
         ``approvalUrl`` the create response returned, when there is one.
         ``status`` is "stopped" when the workspace kill switch refused the create:
-        no decision was opened, so the ``decisionId`` is not one to poll.
+        no decision was opened, so the ``decisionId`` is not one to poll. It is
+        also "stopped" when the agent was stopped while the ask waited, and the
+        decision it opened was cancelled.
         """
 
         budget = max(0.0, _DEFAULT_ASK_TIMEOUT_SECONDS if timeout_seconds is None else float(timeout_seconds))
@@ -216,7 +225,7 @@ class DecisionsResource:
                 next_poll_delay = failed_poll_delay_seconds(error, consecutive_failures)
             else:
                 consecutive_failures = 0
-                status = polled.get("status", status)
+                status = _ask_status_of_polled_decision(polled, status)
                 answered = bool(polled.get("answered"))
                 value = polled.get("value")
                 resolved_type = polled.get("type") or resolved_type

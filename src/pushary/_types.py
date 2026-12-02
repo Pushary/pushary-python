@@ -25,8 +25,10 @@ CreatedDecisionStatus = Literal["pending", "answered", "expired", "cancelled", "
 """What ``decisions.create`` and ``decisions.ask`` can report.
 
 ``stopped`` means the workspace kill switch refused the create: no decision was
-opened and nobody was asked. It is terminal and never an approval. Reading a
-decision (``get``, ``answer``, ``cancel``) never returns it.
+opened and nobody was asked. ``ask`` also reports it when the agent was stopped
+while it waited, and then the decision it opened was cancelled. It is terminal
+and never an approval. Reading a decision (``get``, ``answer``, ``cancel``) never
+returns it.
 """
 
 

@@ -74,6 +74,10 @@ class PusharyServer:
         ``authorizationId``. No decision is opened, so a caller that owns its own
         escalation can tell "policy deferred" apart from "the ask failed", which
         :meth:`authorize` folds together. Requires the Partner plan.
+
+        When the agent was stopped the result also carries ``stopped`` True and
+        ``handoffAction`` "stop". A caller that sends "requires_human" to its own
+        approver must stop instead when ``stopped`` is True.
         """
 
         # Built once and sent to both this call and any ask that follows, so the

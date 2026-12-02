@@ -193,7 +193,14 @@ The type is `CreatedDecisionStatus`. When you upgrade, an exhaustive `match` ove
 `DecisionStatus` that receives that status must become `CreatedDecisionStatus`. `get`
 never returns it and keeps `DecisionStatus`. A `get` with `wait`, on a decision that
 was open when the agent was stopped, can return `cancelled` with `handoffAction`
-`"stop"`.
+`"stop"`. Since 2.6.1, with a Pushary server from this deploy onward, an `ask`
+that was waiting when the agent was stopped returns `"stopped"` too, so the gate,
+`protect`, `authorize` and `describe_answer` tell the agent to end its turn instead
+of reporting that nobody answered. The `decisionId` in that `ask` result names the
+decision that was cancelled; `authorize` returns `decisionId` None for any stopped
+ask. `evaluate_authorization` on a stopped
+site returns "requires_human" with `stopped` True and `handoffAction` "stop": if
+you send "requires_human" to your own approver, stop instead.
 
 ### Answer or cancel on their behalf
 

@@ -8,10 +8,13 @@ from unittest import mock
 
 from pushary import PusharyError, PusharyServer
 from pushary._polling import parse_retry_after_seconds
+from pushary.adapters import DENIED_STOPPED, describe_answer
 
 RUNAWAY_POLLS = 50
 PENDING = {"decisionId": "d1", "status": "pending", "answered": False, "type": "confirm"}
 APPROVED = {**PENDING, "status": "answered", "answered": True, "value": "yes"}
+CANCELLED = {**PENDING, "status": "cancelled", "value": None}
+STOPPED_MID_WAIT = {**CANCELLED, "handoffAction": "stop", "hint": "The user stopped this agent."}
 
 
 class FakeClock:
@@ -172,6 +175,60 @@ class AskPollingTests(unittest.TestCase):
     def test_approval_url_is_absent_by_default(self):
         self.assertNotIn("approvalUrl", self.ask([], 5, created=APPROVED))
         self.assertNotIn("approvalUrl", self.server.creates[0])
+
+
+class StoppedWhileWaitingTests(unittest.TestCase):
+    def ask(self, polls):
+        clock = FakeClock()
+        self.server = FakeServer(clock, polls)
+        with mock.patch("pushary.client.urllib.request.urlopen", self.server.urlopen), mock.patch(
+            "pushary.decisions.time", clock
+        ):
+            return PusharyServer(api_key="pk_a.sk_b").decisions.ask("Go?", timeout_seconds=30)
+
+    def test_reports_stopped_unapproved_and_stops_polling(self):
+        result = self.ask([STOPPED_MID_WAIT])
+        self.assertEqual(
+            (result["decisionId"], result["status"], result["answered"], result["value"], result["approved"]),
+            ("d1", "stopped", False, None, False),
+        )
+        self.assertEqual(self.server.poll_times, [0])
+
+    def test_a_plain_cancel_and_a_cancel_without_a_handoff_stay_cancelled(self):
+        result = self.ask([CANCELLED])
+        self.assertEqual((result["status"], result["approved"]), ("cancelled", False))
+
+    def test_authorize_and_describe_answer_tell_the_agent_to_stop(self):
+        clock = FakeClock()
+        self.server = FakeServer(clock, [STOPPED_MID_WAIT])
+        client = PusharyServer(api_key="pk_a.sk_b")
+        with mock.patch("pushary.client.urllib.request.urlopen", self.server.urlopen), mock.patch(
+            "pushary.decisions.time", clock
+        ), mock.patch.object(client, "evaluate_authorization", return_value={
+            "verdict": "requires_human", "policy": None, "reason": "No rule.", "authorizationId": None,
+        }):
+            result = client.authorize("refund.create", timeout_seconds=30)
+        self.assertEqual((result["approved"], result["reason"]), (False, DENIED_STOPPED))
+        self.assertEqual(describe_answer("confirm", self.ask([STOPPED_MID_WAIT])), DENIED_STOPPED)
+
+
+class StoppedEvaluationTests(unittest.TestCase):
+    REQUIRES_HUMAN = {"verdict": "requires_human", "policy": None, "reason": "No rule.", "authorizationId": None}
+
+    def evaluate(self, reply):
+        with mock.patch(
+            "pushary.client.urllib.request.urlopen", lambda request, timeout=None: io.BytesIO(json.dumps(reply).encode())
+        ):
+            return PusharyServer(api_key="pk_a.sk_b").evaluate_authorization("refund.create")
+
+    def test_passes_the_stop_through_to_a_caller_that_owns_its_own_approver(self):
+        stopped = {**self.REQUIRES_HUMAN, "stopped": True, "handoffAction": "stop"}
+        self.assertEqual(self.evaluate(stopped), stopped)
+
+    def test_leaves_both_fields_absent_when_the_site_is_not_stopped(self):
+        evaluation = self.evaluate(self.REQUIRES_HUMAN)
+        self.assertNotIn("stopped", evaluation)
+        self.assertNotIn("handoffAction", evaluation)
 
 
 class RetryAfterTests(unittest.TestCase):
