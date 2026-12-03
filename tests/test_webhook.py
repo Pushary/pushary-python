@@ -6,7 +6,9 @@ import json
 import unittest
 
 from pushary import (
+    DEFAULT_SIGNATURE_TOLERANCE_SECONDS,
     SIGNATURE_HEADER,
+    TIMESTAMPED_SIGNATURE_HEADER,
     parse_decision_callback,
     parse_enrollment_event,
     verify_webhook_signature,
@@ -124,3 +126,65 @@ class ParseEnrollmentEventTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+SIGNED_AT = 1_796_300_000
+CALLBACK = '{"correlationId":"decision-1","answer":"yes","value":"yes"}'
+
+
+def sign_timestamped(raw_body, at=SIGNED_AT, secret=SECRET):
+    body = raw_body if isinstance(raw_body, bytes) else raw_body.encode("utf-8")
+    digest = hmac.new(secret.encode("utf-8"), str(at).encode("ascii") + b"." + body, hashlib.sha256).hexdigest()
+    return "t=%d,v1=%s" % (at, digest)
+
+
+class TimestampedSignatureTests(unittest.TestCase):
+    def test_header_names_and_default_tolerance(self):
+        self.assertEqual(TIMESTAMPED_SIGNATURE_HEADER, "Pushary-Signature")
+        self.assertEqual(SIGNATURE_HEADER, "X-Pushary-Signature")
+        self.assertEqual(DEFAULT_SIGNATURE_TOLERANCE_SECONDS, 300)
+
+    def test_accepts_a_signature_within_five_minutes_either_way(self):
+        for drift in (0, 300, -300):
+            self.assertTrue(verify_webhook_signature(CALLBACK, sign_timestamped(CALLBACK), SECRET, now_seconds=SIGNED_AT + drift))
+        self.assertTrue(verify_webhook_signature(CALLBACK.encode("utf-8"), sign_timestamped(CALLBACK), SECRET, now_seconds=SIGNED_AT))
+
+    def test_refuses_a_stale_or_future_timestamp_so_a_capture_cannot_be_replayed(self):
+        self.assertFalse(verify_webhook_signature(CALLBACK, sign_timestamped(CALLBACK), SECRET, now_seconds=SIGNED_AT + 301))
+        self.assertFalse(verify_webhook_signature(CALLBACK, sign_timestamped(CALLBACK), SECRET, now_seconds=SIGNED_AT - 301))
+        self.assertTrue(verify_webhook_signature(CALLBACK, sign_timestamped(CALLBACK), SECRET, tolerance_seconds=3600, now_seconds=SIGNED_AT + 3000))
+
+    def test_uses_the_clock_when_no_time_is_given(self):
+        import time
+        now = int(time.time())
+        self.assertTrue(verify_webhook_signature(CALLBACK, sign_timestamped(CALLBACK, at=now), SECRET))
+        self.assertFalse(verify_webhook_signature(CALLBACK, sign_timestamped(CALLBACK, at=now - 3600), SECRET))
+
+    def test_refuses_a_changed_body_timestamp_or_secret(self):
+        header = sign_timestamped(CALLBACK)
+        moved = header.replace("t=%d" % SIGNED_AT, "t=%d" % (SIGNED_AT + 1))
+        self.assertFalse(verify_webhook_signature(CALLBACK, moved, SECRET, now_seconds=SIGNED_AT))
+        self.assertFalse(verify_webhook_signature(CALLBACK.replace("yes", "no"), header, SECRET, now_seconds=SIGNED_AT))
+        self.assertFalse(verify_webhook_signature(CALLBACK, sign_timestamped(CALLBACK, secret="other"), SECRET, now_seconds=SIGNED_AT))
+
+    def test_refuses_malformed_headers(self):
+        for header in ("t=", "t=%d" % SIGNED_AT, "t=%d,v1=" % SIGNED_AT, "t=abc,v1=%s" % sign(CALLBACK), "t=-5,v1=%s" % sign(CALLBACK), "t=%d,garbage" % SIGNED_AT):
+            self.assertFalse(verify_webhook_signature(CALLBACK, header, SECRET, now_seconds=SIGNED_AT), header)
+
+    def test_refuses_unicode_digits_in_the_timestamp(self):
+        for digits in ("\u00b2", "\u0661\u0662\u0663", "\uff11\uff12"):
+            header = "t=%s,v1=%s" % (digits, sign(CALLBACK))
+            self.assertFalse(verify_webhook_signature(CALLBACK, header, SECRET, now_seconds=SIGNED_AT), header)
+
+    def test_accepts_a_header_with_leading_whitespace_like_the_node_sdk(self):
+        header = "  " + sign_timestamped(CALLBACK)
+        self.assertTrue(verify_webhook_signature(CALLBACK, header, SECRET, now_seconds=SIGNED_AT))
+        self.assertFalse(verify_webhook_signature(CALLBACK, header, SECRET, now_seconds=SIGNED_AT + 301))
+
+    def test_accepts_any_one_matching_v1(self):
+        good = sign_timestamped(CALLBACK).split(",v1=")[1]
+        header = "t=%d,v1=%s,v1=%s" % (SIGNED_AT, sign("unrelated"), good)
+        self.assertTrue(verify_webhook_signature(CALLBACK, header, SECRET, now_seconds=SIGNED_AT))
+
+    def test_the_body_only_header_ignores_the_clock_as_before(self):
+        self.assertTrue(verify_webhook_signature(CALLBACK, sign(CALLBACK), SECRET, tolerance_seconds=0, now_seconds=0))

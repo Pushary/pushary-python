@@ -23,14 +23,16 @@ from .keys import KeysResource
 from .reminders import RemindersResource
 from .errors import PusharyError
 from .webhook import (
+    DEFAULT_SIGNATURE_TOLERANCE_SECONDS,
     SIGNATURE_HEADER,
+    TIMESTAMPED_SIGNATURE_HEADER,
     EnrollmentEvent,
     parse_decision_callback,
     parse_enrollment_event,
     verify_webhook_signature,
 )
 
-__version__ = "2.6.1"
+__version__ = "2.7.0"
 
 __all__ = [
     "PusharyServer",
@@ -43,6 +45,8 @@ __all__ = [
     "parse_enrollment_event",
     "EnrollmentEvent",
     "SIGNATURE_HEADER",
+    "TIMESTAMPED_SIGNATURE_HEADER",
+    "DEFAULT_SIGNATURE_TOLERANCE_SECONDS",
     "deterministic_key",
     "is_approved",
     "Decision",

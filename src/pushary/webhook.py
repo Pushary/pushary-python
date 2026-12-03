@@ -1,9 +1,15 @@
 """Webhook signature verification.
 
 When a human answers a decision, Pushary can POST the result to your
-``callback_url``. The request carries an ``X-Pushary-Signature`` header, which is
-an HMAC-SHA256 hex digest computed over the raw request body using your webhook
-secret. Verify it before you trust the payload.
+``callback_url``. The request carries two signature headers, both keyed with your
+webhook secret:
+
+- ``Pushary-Signature``: ``t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">``.
+  It is refused once its timestamp is more than 300 seconds from now, so a
+  captured callback cannot be replayed later. Prefer this one.
+- ``X-Pushary-Signature``: the hex HMAC-SHA256 of the raw body alone.
+
+Verify one before you trust the payload.
 """
 
 from __future__ import annotations
@@ -11,7 +17,8 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
-from typing import Any, Dict, Optional, Union
+import time
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 try:
     from typing import Literal, TypedDict
@@ -19,7 +26,13 @@ except ImportError:  # pragma: no cover
     from typing_extensions import Literal, TypedDict  # type: ignore
 
 SIGNATURE_HEADER = "X-Pushary-Signature"
-"""Name of the header that carries the signature on inbound webhooks."""
+"""Name of the header that carries the body-only signature on inbound webhooks."""
+
+TIMESTAMPED_SIGNATURE_HEADER = "Pushary-Signature"
+"""Name of the header that carries the timestamped signature on inbound webhooks."""
+
+DEFAULT_SIGNATURE_TOLERANCE_SECONDS = 300
+"""How far a timestamped signature may sit from now, either way, by default."""
 
 
 def _to_bytes(value: Union[str, bytes]) -> bytes:
@@ -30,33 +43,81 @@ def _to_bytes(value: Union[str, bytes]) -> bytes:
     return value.encode("utf-8")
 
 
+def _hmac_hex(secret: str, content: bytes) -> bytes:
+    return hmac.new(_to_bytes(secret), content, hashlib.sha256).hexdigest().encode("ascii")
+
+
+def _same_signature(expected: bytes, provided: Union[str, bytes]) -> bool:
+    provided_bytes = _to_bytes(provided)
+    if len(expected) != len(provided_bytes):
+        return False
+    return hmac.compare_digest(expected, provided_bytes)
+
+
+def _parse_timestamped_signature(header: str) -> Optional[Tuple[int, List[str]]]:
+    timestamp: Optional[int] = None
+    signatures: List[str] = []
+    for part in header.split(","):
+        key, separator, value = part.strip().partition("=")
+        if not separator:
+            return None
+        if key == "t":
+            if not (value.isascii() and value.isdigit()):
+                return None
+            timestamp = int(value)
+        elif key == "v1" and value:
+            signatures.append(value)
+    if timestamp is None or not signatures:
+        return None
+    return timestamp, signatures
+
+
+def _verify_timestamped(
+    raw_body: Union[str, bytes],
+    header: str,
+    secret: str,
+    tolerance_seconds: int,
+    now_seconds: Optional[int],
+) -> bool:
+    parsed = _parse_timestamped_signature(header)
+    if parsed is None:
+        return False
+    timestamp, signatures = parsed
+    now = int(time.time()) if now_seconds is None else now_seconds
+    if abs(now - timestamp) > tolerance_seconds:
+        return False
+    expected = _hmac_hex(secret, str(timestamp).encode("ascii") + b"." + _to_bytes(raw_body))
+    return any(_same_signature(expected, signature) for signature in signatures)
+
+
 def verify_webhook_signature(
     raw_body: Union[str, bytes],
     signature: Optional[str],
     secret: str,
+    tolerance_seconds: int = DEFAULT_SIGNATURE_TOLERANCE_SECONDS,
+    now_seconds: Optional[int] = None,
 ) -> bool:
     """Return True only if ``signature`` is a valid signature for ``raw_body``.
 
-    Compute ``hmac.new(secret, raw_body, sha256).hexdigest()`` and compare it to
-    the ``X-Pushary-Signature`` header in constant time. ``raw_body`` must be the
-    exact bytes you received, not a re-serialized copy, because any change to the
-    JSON (key order, spacing) changes the digest.
+    Pass either header. A ``Pushary-Signature`` value (``t=...,v1=...``) is checked
+    against ``hmac.new(secret, f"{t}.".encode() + raw_body, sha256)`` and refused
+    when ``t`` is more than ``tolerance_seconds`` (300 by default) from now. An
+    ``X-Pushary-Signature`` value is checked against
+    ``hmac.new(secret, raw_body, sha256).hexdigest()`` as before. Comparison is
+    constant time. ``raw_body`` must be the exact bytes you received, not a
+    re-serialized copy, because any change to the JSON changes the digest.
 
-    Returns False when either ``signature`` or ``secret`` is empty, or when the
-    lengths do not match, before doing the constant-time compare.
+    Returns False when either ``signature`` or ``secret`` is empty, or on any
+    mismatch. ``now_seconds`` overrides the clock, for tests.
     """
 
     if not signature or not secret:
         return False
 
-    expected = hmac.new(_to_bytes(secret), _to_bytes(raw_body), hashlib.sha256).hexdigest()
-    expected_bytes = expected.encode("ascii")
-    provided_bytes = _to_bytes(signature)
+    if signature.lstrip().startswith("t="):
+        return _verify_timestamped(raw_body, signature, secret, tolerance_seconds, now_seconds)
 
-    if len(expected_bytes) != len(provided_bytes):
-        return False
-
-    return hmac.compare_digest(expected_bytes, provided_bytes)
+    return _same_signature(_hmac_hex(secret, _to_bytes(raw_body)), signature)
 
 
 def parse_decision_callback(raw_body: Union[str, bytes]) -> Optional[Dict[str, Any]]:
