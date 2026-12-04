@@ -38,6 +38,8 @@ dependency (Python standard library only) and targets Python 3.9 and newer.
 
 Pushary hosts the phone delivery, the decision record, the webhooks and the [audit log](https://pushary.com/docs/agents/audit-log?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-python&utm_content=readme). Your app keeps its own sign-in, the `external_id` for each user and the action itself.
 
+Use the same `external_id` when you connect a customer, ask them a question, or erase their data. It must contain at least one non-space character and fit within 256 UTF-16 code units. Spaces around an otherwise valid ID are part of the ID. An emoji can count as two units.
+
 ## Installation
 
 ```bash
