@@ -14,6 +14,7 @@ from pushary import (
     verify_timestamped_webhook_signature,
     verify_webhook_signature,
 )
+from pushary.adapters import resolve_timestamped_pushary_callback
 
 
 SECRET = "whsec_test_secret"
@@ -205,6 +206,12 @@ class TimestampedSignatureTests(unittest.TestCase):
 
 
 class StrictTimestampedSignatureTests(unittest.TestCase):
+    def test_refuses_a_timestamp_longer_than_twelve_digits_without_raising(self):
+        header = "t=%s,v1=x" % ("9" * 5000)
+        self.assertFalse(verify_timestamped_webhook_signature(CALLBACK, header, SECRET, now_seconds=SIGNED_AT))
+        self.assertFalse(verify_webhook_signature(CALLBACK, header, SECRET, now_seconds=SIGNED_AT))
+        self.assertIsNone(resolve_timestamped_pushary_callback(CALLBACK, header, SECRET))
+
     def test_refuses_a_captured_body_only_value_replayed_in_the_timestamped_header(self):
         captured = sign(CALLBACK)
         self.assertTrue(verify_webhook_signature(CALLBACK, captured, SECRET, now_seconds=SIGNED_AT + 86400))

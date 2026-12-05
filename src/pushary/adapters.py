@@ -13,12 +13,16 @@ from __future__ import annotations
 import json
 import os
 import uuid
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Union
 
 from ._util import DENIED_STOPPED, deterministic_key, is_approved
 from .client import PusharyServer
 from .errors import PusharyError
-from .webhook import parse_decision_callback, verify_webhook_signature
+from .webhook import (
+    parse_decision_callback,
+    verify_timestamped_webhook_signature,
+    verify_webhook_signature,
+)
 
 __all__ = [
     "AdapterKernel",
@@ -43,6 +47,7 @@ __all__ = [
     "is_affirmative",
     "render_approval_question",
     "resolve_pushary_callback",
+    "resolve_timestamped_pushary_callback",
 ]
 
 _DEFAULT_NODE = "ask-human"
@@ -188,16 +193,7 @@ def describe_answer(type: str, result: Dict[str, Any]) -> str:
     return f"The human answered: {result.get('value') or ''}"
 
 
-def resolve_pushary_callback(
-    raw_body: Any, signature: Optional[str], secret: str
-) -> Optional[Dict[str, Any]]:
-    """Verify a callback signature and parse it, or return None.
-
-    The ``answer`` is what you feed back into the framework's resume seam.
-    """
-
-    if not verify_webhook_signature(raw_body, signature, secret):
-        return None
+def _callback_from_body(raw_body: Union[str, bytes]) -> Optional[Dict[str, Any]]:
     callback = parse_decision_callback(raw_body)
     if not callback:
         return None
@@ -209,6 +205,36 @@ def resolve_pushary_callback(
         "context": callback.get("context"),
         "answeredAt": callback.get("answeredAt"),
     }
+
+
+def resolve_pushary_callback(
+    raw_body: Union[str, bytes], signature: Optional[str], secret: str
+) -> Optional[Dict[str, Any]]:
+    """Verify a callback signature and parse it, or return None.
+
+    The ``answer`` is what you feed back into the framework's resume seam.
+    Accepts the body-only ``X-Pushary-Signature``, which a captured callback can
+    replay: prefer ``resolve_timestamped_pushary_callback``.
+    """
+
+    if not verify_webhook_signature(raw_body, signature, secret):
+        return None
+    return _callback_from_body(raw_body)
+
+
+def resolve_timestamped_pushary_callback(
+    raw_body: Union[str, bytes], signature: Optional[str], secret: str
+) -> Optional[Dict[str, Any]]:
+    """Verify a callback from its ``Pushary-Signature`` header and parse it, or None.
+
+    Refuses a body-only signature and a timestamp more than 300 seconds from
+    now, so a captured callback cannot be replayed. Read the header named by
+    ``TIMESTAMPED_SIGNATURE_HEADER``.
+    """
+
+    if not verify_timestamped_webhook_signature(raw_body, signature, secret):
+        return None
+    return _callback_from_body(raw_body)
 
 
 def render_approval_question(tool_name: str, tool_input: Any) -> str:

@@ -56,6 +56,9 @@ def _same_signature(expected: bytes, provided: Union[str, bytes]) -> bool:
     return hmac.compare_digest(expected, provided_bytes)
 
 
+_MAX_TIMESTAMP_DIGITS = 12
+
+
 def _parse_timestamped_signature(header: str) -> Optional[Tuple[int, List[str]]]:
     timestamp: Optional[int] = None
     signatures: List[str] = []
@@ -64,7 +67,7 @@ def _parse_timestamped_signature(header: str) -> Optional[Tuple[int, List[str]]]
         if not separator:
             return None
         if key == "t":
-            if not (value.isascii() and value.isdigit()):
+            if not (value.isascii() and value.isdigit() and len(value) <= _MAX_TIMESTAMP_DIGITS):
                 return None
             timestamp = int(value)
         elif key == "v1" and value:

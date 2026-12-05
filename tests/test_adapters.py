@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import os
+import time
 import unittest
 from typing import get_args
 from unittest import mock
@@ -23,6 +24,7 @@ from pushary.adapters import (
     is_affirmative,
     render_approval_question,
     resolve_pushary_callback,
+    resolve_timestamped_pushary_callback,
 )
 
 
@@ -809,6 +811,49 @@ class ResolveCallbackTests(unittest.TestCase):
 
     def test_rejects_a_forged_signature(self):
         self.assertIsNone(resolve_pushary_callback(self.BODY, "deadbeef", SECRET))
+
+
+def sign_timestamped(body, unix_seconds):
+    digest = hmac.new(SECRET.encode(), f"{unix_seconds}.{body}".encode(), hashlib.sha256).hexdigest()
+    return f"t={unix_seconds},v1={digest}"
+
+
+class ResolveTimestampedPusharyCallbackTests(unittest.TestCase):
+    BODY = json.dumps({"correlationId": "d1", "answer": "yes", "answeredAt": "", "context": "run_1"})
+
+    def test_verifies_a_fresh_signature_and_parses_str_or_bytes(self):
+        signature = sign_timestamped(self.BODY, int(time.time()))
+        for raw in (self.BODY, self.BODY.encode()):
+            parsed = resolve_timestamped_pushary_callback(raw, signature, SECRET)
+            self.assertEqual(parsed["correlationId"], "d1")
+            self.assertTrue(parsed["approved"])
+            self.assertEqual(parsed["context"], "run_1")
+
+    def test_refuses_a_replayed_timestamp(self):
+        signature = sign_timestamped(self.BODY, int(time.time()) - 301)
+        self.assertIsNone(resolve_timestamped_pushary_callback(self.BODY, signature, SECRET))
+
+    def test_refuses_a_body_only_signature_and_a_missing_one(self):
+        self.assertIsNone(resolve_timestamped_pushary_callback(self.BODY, sign(self.BODY), SECRET))
+        self.assertIsNone(resolve_timestamped_pushary_callback(self.BODY, None, SECRET))
+
+    def test_refuses_a_signature_over_a_different_body(self):
+        other = json.dumps({"correlationId": "d1", "answer": "no", "answeredAt": ""})
+        signature = sign_timestamped(other, int(time.time()))
+        self.assertIsNone(resolve_timestamped_pushary_callback(self.BODY, signature, SECRET))
+
+    def test_returns_none_for_a_signed_body_that_is_not_a_decision_callback(self):
+        body = json.dumps({"event": "enrollment.disconnected"})
+        signature = sign_timestamped(body, int(time.time()))
+        self.assertIsNone(resolve_timestamped_pushary_callback(body, signature, SECRET))
+
+    def test_accepts_the_edge_of_the_tolerance_even_when_the_clock_moves_on(self):
+        start = int(time.time())
+        signature = sign_timestamped(self.BODY, start - 299)
+        reads = iter(range(start, start + 1000, 2))
+        with mock.patch("pushary.webhook.time.time", side_effect=lambda: next(reads)):
+            parsed = resolve_timestamped_pushary_callback(self.BODY, signature, SECRET)
+        self.assertTrue(parsed["approved"])
 
 
 if __name__ == "__main__":
