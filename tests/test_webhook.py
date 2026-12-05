@@ -11,6 +11,7 @@ from pushary import (
     TIMESTAMPED_SIGNATURE_HEADER,
     parse_decision_callback,
     parse_enrollment_event,
+    verify_timestamped_webhook_signature,
     verify_webhook_signature,
 )
 
@@ -188,3 +189,43 @@ class TimestampedSignatureTests(unittest.TestCase):
 
     def test_the_body_only_header_ignores_the_clock_as_before(self):
         self.assertTrue(verify_webhook_signature(CALLBACK, sign(CALLBACK), SECRET, tolerance_seconds=0, now_seconds=0))
+
+
+class StrictTimestampedSignatureTests(unittest.TestCase):
+    def test_refuses_a_captured_body_only_value_replayed_in_the_timestamped_header(self):
+        captured = sign(CALLBACK)
+        self.assertTrue(verify_webhook_signature(CALLBACK, captured, SECRET, now_seconds=SIGNED_AT + 86400))
+        self.assertFalse(verify_timestamped_webhook_signature(CALLBACK, captured, SECRET, now_seconds=SIGNED_AT + 86400))
+        self.assertFalse(verify_timestamped_webhook_signature(CALLBACK, "  " + captured, SECRET, now_seconds=SIGNED_AT))
+
+    def test_accepts_a_fresh_timestamped_signature(self):
+        for drift in (0, 300, -300):
+            self.assertTrue(verify_timestamped_webhook_signature(CALLBACK, sign_timestamped(CALLBACK), SECRET, now_seconds=SIGNED_AT + drift))
+        self.assertTrue(verify_timestamped_webhook_signature(CALLBACK.encode("utf-8"), "  " + sign_timestamped(CALLBACK), SECRET, now_seconds=SIGNED_AT))
+        self.assertTrue(verify_timestamped_webhook_signature(CALLBACK, sign_timestamped(CALLBACK), SECRET, tolerance_seconds=3600, now_seconds=SIGNED_AT + 3000))
+
+    def test_refuses_a_stale_future_tampered_or_missing_signature(self):
+        header = sign_timestamped(CALLBACK)
+        self.assertFalse(verify_timestamped_webhook_signature(CALLBACK, header, SECRET, now_seconds=SIGNED_AT + 301))
+        self.assertFalse(verify_timestamped_webhook_signature(CALLBACK, header, SECRET, now_seconds=SIGNED_AT - 301))
+        self.assertFalse(verify_timestamped_webhook_signature(CALLBACK.replace("yes", "no"), header, SECRET, now_seconds=SIGNED_AT))
+        self.assertFalse(verify_timestamped_webhook_signature(CALLBACK, sign_timestamped(CALLBACK, secret="other"), SECRET, now_seconds=SIGNED_AT))
+        self.assertFalse(verify_timestamped_webhook_signature(CALLBACK, None, SECRET))
+        self.assertFalse(verify_timestamped_webhook_signature(CALLBACK, header, "", now_seconds=SIGNED_AT))
+        for malformed in ("t=", "t=%d" % SIGNED_AT, "t=%d,v1=" % SIGNED_AT, "v1=%s" % header.split(",v1=")[1]):
+            self.assertFalse(verify_timestamped_webhook_signature(CALLBACK, malformed, SECRET, now_seconds=SIGNED_AT), malformed)
+
+    def test_refuses_every_signature_when_the_tolerance_is_not_finite_and_non_negative(self):
+        header = sign_timestamped(CALLBACK)
+        for tolerance in (float("nan"), -1, float("inf")):
+            self.assertFalse(verify_timestamped_webhook_signature(CALLBACK, header, SECRET, tolerance_seconds=tolerance, now_seconds=SIGNED_AT + 86400), tolerance)
+            self.assertFalse(verify_timestamped_webhook_signature(CALLBACK, header, SECRET, tolerance_seconds=tolerance, now_seconds=SIGNED_AT), tolerance)
+        self.assertTrue(verify_timestamped_webhook_signature(CALLBACK, header, SECRET, tolerance_seconds=0, now_seconds=SIGNED_AT))
+
+    def test_refuses_a_repeated_timestamp_or_a_part_without_a_value(self):
+        header = sign_timestamped(CALLBACK)
+        stale = "t=%d" % (SIGNED_AT - 86400)
+        self.assertFalse(verify_timestamped_webhook_signature(CALLBACK, header + "," + stale, SECRET, now_seconds=SIGNED_AT))
+        self.assertFalse(verify_timestamped_webhook_signature(CALLBACK, stale + "," + header, SECRET, now_seconds=SIGNED_AT))
+        self.assertFalse(verify_timestamped_webhook_signature(CALLBACK, header + ",garbage", SECRET, now_seconds=SIGNED_AT))
+        self.assertTrue(verify_timestamped_webhook_signature(CALLBACK, header + ",v0=ignored", SECRET, now_seconds=SIGNED_AT))

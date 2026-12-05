@@ -249,20 +249,22 @@ rotated = pushary.decisions.rotate_webhook_secret()["webhookSecret"]
 ```
 
 Each callback carries two signature headers made with that secret.
-`Pushary-Signature` is `t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">`,
-and `verify_webhook_signature` refuses it once the timestamp is more than 300
-seconds from now (`tolerance_seconds` changes that), so a captured callback cannot
-be replayed later. Since 2.7.0, pass that header. `X-Pushary-Signature`, the HMAC of
-the body alone, is still sent and still verified as before, but verifying it alone
-gives no replay protection: anyone who captures one callback can resend it later.
-Use `Pushary-Signature`.
+`Pushary-Signature` is `t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">`.
+Since 2.8.0, pass it to `verify_timestamped_webhook_signature`. It refuses the
+header once the timestamp is more than 300 seconds from now (`tolerance_seconds`
+changes that) and refuses any value without a timestamp, so a captured callback
+cannot be replayed later. `X-Pushary-Signature`, the HMAC of the body alone, is
+still sent, and `verify_webhook_signature` still accepts it as before, but it gives
+no replay protection: anyone who captures one callback can resend it later.
+`verify_webhook_signature` also accepts that body-only value when it is placed in
+`Pushary-Signature`, so use `verify_timestamped_webhook_signature`.
 
 A Flask handler that verifies the signature and resumes your work:
 
 ```python
 import os
 from flask import Flask, request, abort
-from pushary import TIMESTAMPED_SIGNATURE_HEADER, verify_webhook_signature, parse_decision_callback
+from pushary import TIMESTAMPED_SIGNATURE_HEADER, verify_timestamped_webhook_signature, parse_decision_callback
 
 app = Flask(__name__)
 WEBHOOK_SECRET = os.environ["PUSHARY_WEBHOOK_SECRET"]
@@ -270,7 +272,7 @@ WEBHOOK_SECRET = os.environ["PUSHARY_WEBHOOK_SECRET"]
 @app.post("/webhooks/pushary")
 def pushary_webhook():
     signature = request.headers.get(TIMESTAMPED_SIGNATURE_HEADER)
-    if not verify_webhook_signature(request.data, signature, WEBHOOK_SECRET):
+    if not verify_timestamped_webhook_signature(request.data, signature, WEBHOOK_SECRET):
         abort(401)
 
     payload = parse_decision_callback(request.data)
@@ -283,7 +285,8 @@ def pushary_webhook():
 ```
 
 Set an events URL in **Agent settings > Webhooks** to learn when an end user
-disconnects. Verify it with the same secret, then call
+disconnects. Verify its `Pushary-Signature` with
+`verify_timestamped_webhook_signature` and the same secret, then call
 `parse_enrollment_event(request.data)`. It returns `event`, `eventId`,
 `externalId`, `channel` and `occurredAt`, or `None` for any other body. Retries
 repeat the same `eventId`.

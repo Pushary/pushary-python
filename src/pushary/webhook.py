@@ -5,8 +5,9 @@ When a human answers a decision, Pushary can POST the result to your
 webhook secret:
 
 - ``Pushary-Signature``: ``t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">``.
-  It is refused once its timestamp is more than 300 seconds from now, so a
-  captured callback cannot be replayed later. Prefer this one.
+  ``verify_timestamped_webhook_signature`` refuses it once its timestamp is more
+  than 300 seconds from now, and refuses any value without a timestamp, so a
+  captured callback cannot be replayed later. Use this one.
 - ``X-Pushary-Signature``: the hex HMAC-SHA256 of the raw body alone.
 
 Verify one before you trust the payload.
@@ -17,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import math
 import time
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -72,6 +74,18 @@ def _parse_timestamped_signature(header: str) -> Optional[Tuple[int, List[str]]]
     return timestamp, signatures
 
 
+def _is_timestamped_signature(signature: str) -> bool:
+    return signature.lstrip().startswith("t=")
+
+
+def _is_usable_tolerance(tolerance_seconds: float) -> bool:
+    return math.isfinite(tolerance_seconds) and tolerance_seconds >= 0
+
+
+def _has_one_timestamp(header: str) -> bool:
+    return sum(1 for part in header.split(",") if part.strip().startswith("t=")) == 1
+
+
 def _verify_timestamped(
     raw_body: Union[str, bytes],
     header: str,
@@ -99,7 +113,9 @@ def verify_webhook_signature(
 ) -> bool:
     """Return True only if ``signature`` is a valid signature for ``raw_body``.
 
-    Pass either header. A ``Pushary-Signature`` value (``t=...,v1=...``) is checked
+    Pass either header. The mode follows the value, so this alone gives no
+    replay protection: use ``verify_timestamped_webhook_signature`` for new
+    integrations. A ``Pushary-Signature`` value (``t=...,v1=...``) is checked
     against ``hmac.new(secret, f"{t}.".encode() + raw_body, sha256)`` and refused
     when ``t`` is more than ``tolerance_seconds`` (300 by default) from now. An
     ``X-Pushary-Signature`` value is checked against
@@ -114,16 +130,43 @@ def verify_webhook_signature(
     if not signature or not secret:
         return False
 
-    if signature.lstrip().startswith("t="):
+    if _is_timestamped_signature(signature):
         return _verify_timestamped(raw_body, signature, secret, tolerance_seconds, now_seconds)
 
     return _same_signature(_hmac_hex(secret, _to_bytes(raw_body)), signature)
 
 
+def verify_timestamped_webhook_signature(
+    raw_body: Union[str, bytes],
+    signature: Optional[str],
+    secret: str,
+    tolerance_seconds: int = DEFAULT_SIGNATURE_TOLERANCE_SECONDS,
+    now_seconds: Optional[int] = None,
+) -> bool:
+    """Return True only if ``signature`` is a fresh ``Pushary-Signature`` for ``raw_body``.
+
+    Pass the ``Pushary-Signature`` header (``TIMESTAMPED_SIGNATURE_HEADER``).
+    Unlike ``verify_webhook_signature``, a value that is not
+    ``t=<unix seconds>,v1=<hex>`` is refused, so a captured
+    ``X-Pushary-Signature`` value moved into this header cannot be replayed. The
+    timestamp must be within ``tolerance_seconds`` (300 by default) of now.
+    ``raw_body`` must be the exact bytes you received. ``now_seconds`` overrides
+    the clock, for tests.
+    """
+
+    if not signature or not secret or not _is_timestamped_signature(signature):
+        return False
+
+    if not _is_usable_tolerance(tolerance_seconds) or not _has_one_timestamp(signature):
+        return False
+
+    return _verify_timestamped(raw_body, signature, secret, tolerance_seconds, now_seconds)
+
+
 def parse_decision_callback(raw_body: Union[str, bytes]) -> Optional[Dict[str, Any]]:
     """Parse a verified decision callback body into a dict, or None if it is not one.
 
-    Verify the signature FIRST with ``verify_webhook_signature`` -- this does no
+    Verify the signature FIRST with ``verify_timestamped_webhook_signature`` -- this does no
     verification. Read ``answer`` (canonical; ``value`` is an alias) keyed by
     ``correlationId``; ``context`` echoes what you passed at create time, so a
     stateless resume can read your own state off it without a correlationId map.
@@ -174,7 +217,7 @@ def _text_field(body: Dict[str, Any], field: str) -> Optional[str]:
 def parse_enrollment_event(raw_body: Union[str, bytes]) -> Optional[EnrollmentEvent]:
     """Parse a verified events URL body, or None if it is not a disconnect event.
 
-    Verify the signature FIRST with ``verify_webhook_signature``. Retries repeat
+    Verify the signature FIRST with ``verify_timestamped_webhook_signature``. Retries repeat
     the same ``eventId``.
     """
 

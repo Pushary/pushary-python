@@ -29,10 +29,11 @@ from .webhook import (
     EnrollmentEvent,
     parse_decision_callback,
     parse_enrollment_event,
+    verify_timestamped_webhook_signature,
     verify_webhook_signature,
 )
 
-__version__ = "2.7.0"
+__version__ = "2.8.0"
 
 __all__ = [
     "PusharyServer",
@@ -41,6 +42,7 @@ __all__ = [
     "RemindersResource",
     "PusharyError",
     "verify_webhook_signature",
+    "verify_timestamped_webhook_signature",
     "parse_decision_callback",
     "parse_enrollment_event",
     "EnrollmentEvent",
