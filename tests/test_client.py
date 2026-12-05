@@ -481,3 +481,72 @@ class StructuredActionModelTests(unittest.TestCase):
         self.assertEqual(body["actor"], "team:billing")
         self.assertEqual(body["environment"], "staging")
         self.assertEqual(body["parameters"], {"amount": 12, "urgent": True})
+
+
+class PartnerCallTests(unittest.TestCase):
+    def test_escalate_reaches_the_wire_from_create_and_ask(self):
+        recorder = Recorder({"decisionId": "d1", "status": "answered", "answered": True, "value": "yes", "type": "confirm"})
+        decisions = DecisionsResource(recorder)
+        escalate = {"call": {"afterSeconds": 120}}
+
+        decisions.create("Refund?", external_id="u1", escalate=escalate)
+        self.assertEqual(recorder.last["body"]["escalate"], escalate)
+
+        decisions.ask("Refund?", external_id="u1", escalate={"call": False})
+        self.assertEqual(recorder.last["body"]["escalate"], {"call": False})
+
+    def test_create_without_escalate_sends_no_escalate_key(self):
+        recorder = Recorder({"decisionId": "d1", "status": "pending"})
+        DecisionsResource(recorder).create("Refund?", external_id="u1")
+        self.assertNotIn("escalate", recorder.last["body"])
+
+    def test_ask_carries_the_call_plan_and_the_answer_origin(self):
+        recorder = Recorder({
+            "decisionId": "d1", "status": "answered", "answered": True, "value": "no", "type": "confirm",
+            "phoneCall": {"status": "planned", "ringsAt": "2026-12-05T10:02:00Z"},
+            "answeredVia": "voice_call", "note": "only after the invoice is paid",
+        })
+        result = DecisionsResource(recorder).ask("Refund?", external_id="u1")
+        self.assertEqual(result["phoneCall"], {"status": "planned", "ringsAt": "2026-12-05T10:02:00Z"})
+        self.assertEqual(result["answeredVia"], "voice_call")
+        self.assertEqual(result["note"], "only after the invoice is paid")
+        self.assertFalse(result["approved"])
+
+    def test_ask_carries_the_reason_no_call_was_planned(self):
+        recorder = Recorder({
+            "decisionId": "d1", "status": "answered", "answered": True, "value": "yes", "type": "confirm",
+            "phoneCallNotPlanned": {"reason": "no_confirmed_number"},
+        })
+        result = DecisionsResource(recorder).ask("Refund?", external_id="u1")
+        self.assertEqual(result["phoneCallNotPlanned"], {"reason": "no_confirmed_number"})
+        self.assertNotIn("phoneCall", result)
+        self.assertNotIn("answeredVia", result)
+
+    def test_ask_ignores_malformed_call_fields(self):
+        recorder = Recorder({
+            "decisionId": "d1", "status": "answered", "answered": True, "value": "yes", "type": "confirm",
+            "phoneCall": "soon", "answeredVia": 7, "note": None,
+        })
+        result = DecisionsResource(recorder).ask("Refund?", external_id="u1")
+        for key in ("phoneCall", "answeredVia", "note"):
+            self.assertNotIn(key, result)
+
+    def test_call_status_reads_the_encoded_end_user_path(self):
+        client = PusharyServer(api_key=VALID_KEY)
+        recorder = Recorder({"callsOn": True, "numberConfirmed": True, "country": "DE"})
+        client.end_users._request = recorder
+        status = client.end_users.call_status("user/1 2")
+        self.assertEqual(recorder.last["method"], "GET")
+        self.assertEqual(recorder.last["path"], "/end-users/user%2F1%202/calls")
+        self.assertEqual(status["country"], "DE")
+
+    def test_call_status_raises_on_an_end_user_who_never_connected(self):
+        client = PusharyServer(api_key=VALID_KEY)
+        error = urllib.error.HTTPError(
+            "https://pushary.com/api/v1/server/end-users/u9/calls", 404, "Not Found", {},
+            io.BytesIO(b'{"error":"End user not found"}'),
+        )
+        with mock.patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaises(PusharyError) as ctx:
+                client.end_users.call_status("u9")
+        self.assertEqual(ctx.exception.status, 404)

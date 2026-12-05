@@ -163,6 +163,12 @@ def verify_timestamped_webhook_signature(
     return _verify_timestamped(raw_body, signature, secret, tolerance_seconds, now_seconds)
 
 
+DECISION_ANSWER_SOURCES = frozenset({
+    "dashboard", "mobile_app", "mobile_background", "decide_page", "live_page",
+    "answer_link", "inbox", "slack", "mac_app", "voice_call", "sandbox",
+})
+
+
 def parse_decision_callback(raw_body: Union[str, bytes]) -> Optional[Dict[str, Any]]:
     """Parse a verified decision callback body into a dict, or None if it is not one.
 
@@ -170,6 +176,9 @@ def parse_decision_callback(raw_body: Union[str, bytes]) -> Optional[Dict[str, A
     verification. Read ``answer`` (canonical; ``value`` is an alias) keyed by
     ``correlationId``; ``context`` echoes what you passed at create time, so a
     stateless resume can read your own state off it without a correlationId map.
+    Since 2.9.0, ``answeredVia`` names where the answer came from ("voice_call"
+    for a phone call) and ``note`` carries the end user's words when a condition
+    they set on a call was recorded as a deny, whenever the server sends them.
     """
 
     try:
@@ -193,6 +202,12 @@ def parse_decision_callback(raw_body: Union[str, bytes]) -> Optional[Dict[str, A
     context = parsed.get("context")
     if isinstance(context, str):
         result["context"] = context
+    answered_via = parsed.get("answeredVia")
+    if isinstance(answered_via, str) and answered_via in DECISION_ANSWER_SOURCES:
+        result["answeredVia"] = answered_via
+    note = parsed.get("note")
+    if isinstance(note, str):
+        result["note"] = note
     return result
 
 

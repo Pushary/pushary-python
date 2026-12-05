@@ -68,6 +68,7 @@ class DecisionsResource:
         powered_by: Optional[bool] = None,
         require_reachable: Optional[bool] = None,
         approval_url: Optional[bool] = None,
+        escalate: Optional[Dict[str, Any]] = None,
         request_timeout_seconds: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Create a decision and ask one end-user to approve it.
@@ -88,10 +89,16 @@ class DecisionsResource:
         subscription, so an unreachable user fails fast rather than silently.
         ``approval_url``, when True with an ``external_id`` and a full-access key,
         adds a short-lived ``approvalUrl`` to the result that you deliver yourself.
+        ``escalate`` decides whether an unanswered decision rings the end user
+        (since 2.9.0): ``{"call": False}`` never calls, ``{"call": {"afterSeconds": N}}``
+        rings N seconds (60 to 3600) after the decision opens. Leave it out to apply
+        your Calls settings. Only a full-access key can ask for a call.
 
         Returns a dict with ``decisionId``, ``pollUrl``, ``decisionPageUrl``, the
         current ``status``, and (for a decision addressed to an end-user)
-        ``reachable`` / ``reachableChannels`` / ``deviceCount``.
+        ``reachable`` / ``reachableChannels`` / ``deviceCount``. A server from
+        2.11.0 onward adds ``phoneCall`` (``status``, ``ringsAt``) when a call is
+        planned, or ``phoneCallNotPlanned`` (``reason``) when it is not.
         """
 
         # Wire keys are camelCase even though the arguments are snake_case, and
@@ -118,6 +125,7 @@ class DecisionsResource:
             "poweredBy": powered_by,
             "requireReachable": require_reachable,
             "approvalUrl": approval_url,
+            "escalate": escalate,
         }
         for key, value in optional.items():
             if value is not None:
@@ -147,6 +155,7 @@ class DecisionsResource:
         callback_url: Optional[str] = None,
         require_reachable: Optional[bool] = None,
         approval_url: Optional[bool] = None,
+        escalate: Optional[Dict[str, Any]] = None,
         timeout_seconds: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Create a decision and block until the human answers or the deadline passes.
@@ -166,7 +175,9 @@ class DecisionsResource:
         Returns a dict with ``decisionId``, ``status``, ``answered``, ``value``,
         ``type``, and a fail-closed ``approved`` flag (true only when answered and,
         for a confirm, affirmative). With ``approval_url=True`` it also carries the
-        ``approvalUrl`` the create response returned, when there is one.
+        ``approvalUrl`` the create response returned, when there is one. It carries
+        ``phoneCall`` or ``phoneCallNotPlanned`` from the create response, and
+        ``answeredVia`` and ``note`` once answered, when the server sends them.
         ``status`` is "stopped" when the workspace kill switch refused the create:
         no decision was opened, so the ``decisionId`` is not one to poll. It is
         also "stopped" when the agent was stopped while the ask waited, and the
@@ -196,6 +207,7 @@ class DecisionsResource:
             callback_url=callback_url,
             require_reachable=require_reachable,
             approval_url=approval_url,
+            escalate=escalate,
             idempotency_key=key,
             wait=False,
             request_timeout_seconds=budget or 65.0,
@@ -206,6 +218,7 @@ class DecisionsResource:
         answered = bool(created.get("answered"))
         value = created.get("value")
         resolved_type = created.get("type") or type
+        answer_origin = _answer_origin_of(created, {})
 
         consecutive_failures = 0
         while status == "pending" and decision_id:
@@ -229,6 +242,7 @@ class DecisionsResource:
                 answered = bool(polled.get("answered"))
                 value = polled.get("value")
                 resolved_type = polled.get("type") or resolved_type
+                answer_origin = _answer_origin_of(polled, answer_origin)
                 next_poll_delay = pending_poll_delay_seconds(time.monotonic() - poll_started_at)
             if status == "pending":
                 time.sleep(max(0.0, min(next_poll_delay, deadline - time.monotonic())))
@@ -246,6 +260,8 @@ class DecisionsResource:
             "reachableChannels": created.get("reachableChannels"),
             "deviceCount": created.get("deviceCount"),
             **({"approvalUrl": created["approvalUrl"]} if created.get("approvalUrl") else {}),
+            **_phone_call_plan_of(created),
+            **answer_origin,
         }
 
     def get(self, decision_id: str, *, wait: Optional[int] = None, request_timeout_seconds: Optional[float] = None) -> Dict[str, Any]:
@@ -286,6 +302,19 @@ class DecisionsResource:
         """
 
         return self._request("POST", "/webhook-secret")
+
+
+_PHONE_CALL_PLAN_KEYS = ("phoneCall", "phoneCallNotPlanned")
+_ANSWER_ORIGIN_KEYS = ("answeredVia", "note")
+
+
+def _phone_call_plan_of(created: Dict[str, Any]) -> Dict[str, Any]:
+    return {key: created[key] for key in _PHONE_CALL_PLAN_KEYS if isinstance(created.get(key), dict)}
+
+
+def _answer_origin_of(decision: Dict[str, Any], previous: Dict[str, Any]) -> Dict[str, Any]:
+    origin = {key: decision[key] for key in _ANSWER_ORIGIN_KEYS if isinstance(decision.get(key), str)}
+    return origin or previous
 
 
 def _seg(value: str) -> str:

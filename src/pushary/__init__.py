@@ -12,13 +12,20 @@ from ._types import (
     CreateDecisionResponse,
     CreatedDecisionStatus,
     Decision,
+    DecisionAnswerSource,
     DecisionStatus,
     DecisionType,
+    EndUserCallStatus,
+    PhoneCallNotPlanned,
+    PhoneCallNotPlannedReason,
+    PhoneCallStatus,
+    PlannedPhoneCall,
     WebhookSecretResponse,
 )
 from ._util import deterministic_key, is_approved
 from .client import PusharyServer
 from .decisions import DecisionsResource
+from .end_users import EndUsersResource
 from .keys import KeysResource
 from .reminders import RemindersResource
 from .errors import PusharyError
@@ -33,11 +40,12 @@ from .webhook import (
     verify_webhook_signature,
 )
 
-__version__ = "2.8.0"
+__version__ = "2.9.0"
 
 __all__ = [
     "PusharyServer",
     "DecisionsResource",
+    "EndUsersResource",
     "KeysResource",
     "RemindersResource",
     "PusharyError",
@@ -52,6 +60,12 @@ __all__ = [
     "deterministic_key",
     "is_approved",
     "Decision",
+    "DecisionAnswerSource",
+    "EndUserCallStatus",
+    "PlannedPhoneCall",
+    "PhoneCallNotPlanned",
+    "PhoneCallNotPlannedReason",
+    "PhoneCallStatus",
     "DecisionType",
     "DecisionStatus",
     "CreatedDecisionStatus",

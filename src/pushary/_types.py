@@ -32,6 +32,42 @@ returns it.
 """
 
 
+DecisionAnswerSource = Literal[
+    "dashboard", "mobile_app", "mobile_background", "decide_page", "live_page",
+    "answer_link", "inbox", "slack", "mac_app", "voice_call", "sandbox",
+]
+"""Where an answer came from. ``voice_call`` is an answer given on a phone call."""
+
+PhoneCallStatus = Literal["planned", "waiting_for_calling_hours"]
+
+PhoneCallNotPlannedReason = Literal[
+    "calls_off", "partner_trial", "brand_unverified", "no_end_user", "sandbox",
+    "not_requested", "no_confirmed_number", "outside_calling_hours",
+    "daily_call_limit_reached", "spend_cap_reached", "price_unavailable",
+    "expires_before_call", "question_not_callable", "lookup_failed",
+]
+"""Why an unanswered decision will not ring the end user. Later servers may add reasons."""
+
+
+class PlannedPhoneCall(TypedDict):
+    """A call that rings at ``ringsAt`` (ISO 8601) if the decision is still waiting."""
+
+    status: PhoneCallStatus
+    ringsAt: str
+
+
+class PhoneCallNotPlanned(TypedDict):
+    reason: PhoneCallNotPlannedReason
+
+
+class EndUserCallStatus(TypedDict):
+    """Shape returned by ``end_users.call_status``. The number is never returned."""
+
+    callsOn: bool
+    numberConfirmed: bool
+    country: Optional[str]
+
+
 class CreateDecisionResponse(TypedDict, total=False):
     """Shape returned by ``decisions.create``.
 
@@ -56,6 +92,8 @@ class CreateDecisionResponse(TypedDict, total=False):
     value: Optional[str]
     hint: str
     handoffAction: Literal["stop"]
+    phoneCall: PlannedPhoneCall
+    phoneCallNotPlanned: PhoneCallNotPlanned
 
 
 class Decision(TypedDict, total=False):
@@ -78,6 +116,8 @@ class Decision(TypedDict, total=False):
     expiresAt: Optional[str]
     handoffAction: Literal["stop"]
     hint: str
+    answeredVia: Optional[DecisionAnswerSource]
+    note: Optional[str]
 
 
 class CancelDecisionResponse(TypedDict, total=False):

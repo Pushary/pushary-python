@@ -93,6 +93,19 @@ class ParseDecisionCallbackTests(unittest.TestCase):
         self.assertIsNone(parse_decision_callback('{"answer":"yes"}'))
         self.assertIsNone(parse_decision_callback('{"correlationId":"c_1"}'))
 
+    def test_carries_answer_origin_from_a_call(self):
+        parsed = parse_decision_callback(
+            '{"correlationId":"c_1","answer":"no","answeredVia":"voice_call","note":"only after payday"}'
+        )
+        self.assertEqual(parsed["answeredVia"], "voice_call")
+        self.assertEqual(parsed["note"], "only after payday")
+
+    def test_drops_unknown_or_malformed_answer_origin(self):
+        for via in ('"carrier_pigeon"', "[1]", "{}", "3"):
+            parsed = parse_decision_callback('{"correlationId":"c_1","answer":"no","answeredVia":%s,"note":4}' % via)
+            self.assertNotIn("answeredVia", parsed)
+            self.assertNotIn("note", parsed)
+
     def test_rejects_non_json(self):
         self.assertIsNone(parse_decision_callback("not json"))
         self.assertIsNone(parse_decision_callback("[1,2,3]"))

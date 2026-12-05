@@ -15,6 +15,7 @@ from typing import Any, Dict, Optional
 from urllib.parse import quote, urlencode
 
 from .decisions import DecisionsResource
+from .end_users import EndUsersResource
 from .keys import KeysResource
 from .reminders import RemindersResource
 from .errors import PusharyError
@@ -52,6 +53,7 @@ class PusharyServer:
         }
         self._timeout = DEFAULT_TIMEOUT_SECONDS
         self.decisions = DecisionsResource(self._request)
+        self.end_users = EndUsersResource(self._request)
         self.keys = KeysResource(self._request)
         self.reminders = RemindersResource(self._request)
 

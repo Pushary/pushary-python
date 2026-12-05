@@ -222,6 +222,37 @@ ask. `evaluate_authorization` on a stopped
 site returns "requires_human" with `stopped` True and `handoffAction` "stop": if
 you send "requires_human" to your own approver, stop instead.
 
+### Ring the end user when nobody answers
+
+Since 2.9.0, with a Pushary server from 2.11.0 onward. If you turned on phone calls in
+**Calls**, an unanswered decision can ring the end user, once they turned calls on in
+the Pushary app and confirmed their number. Without `escalate`, your Calls settings
+apply. `escalate={"call": False}` never calls. `escalate={"call": {"afterSeconds": 120}}`
+rings that many seconds after the decision opens (60 to 3,600). Only a full-access key
+can ask for a call: a bound or agent key may send only `{"call": False}`, and
+without `escalate` it never calls.
+
+```python
+decision = pushary.decisions.create(
+    "Refund 240 EUR to order 1182?",
+    external_id="user-123",
+    escalate={"call": {"afterSeconds": 120}},
+    idempotency_key="refund-1182",
+)
+decision.get("phoneCall")            # {"status": "planned", "ringsAt": "..."}
+decision.get("phoneCallNotPlanned")  # or {"reason": "no_confirmed_number"}, for example
+
+status = pushary.end_users.call_status("user-123")
+# {"callsOn": True, "numberConfirmed": True, "country": "DE"}
+```
+
+On a Partner tier, `escalate` is part of the idempotency key's payload: a retry with
+a different `escalate` is refused with 409. An answer given on a call has `answeredVia` set to
+`"voice_call"` on `get()`, on the `ask()` result and in the callback. When the end user
+says yes with a condition, the decision is recorded as a deny and `note` carries their
+words. `call_status` never returns the number, and raises a 404 `PusharyError` for an
+end user who never connected.
+
 ### Answer or cancel on their behalf
 
 If your own interface collected the answer, record it so any waiting call
