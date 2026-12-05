@@ -236,9 +236,9 @@ pushary.decisions.cancel(decision["decisionId"])
 ## Webhooks
 
 When the end-user answers, Pushary POSTs the result to your `callback_url`. The
-request carries an `X-Pushary-Signature` header, an HMAC-SHA256 hex digest of
-the raw request body signed with your webhook secret. Verify it against the raw
-bytes you received, before parsing the JSON, so a change to spacing or key order
+request carries a `Pushary-Signature` header, an HMAC-SHA256 hex digest of a
+timestamp and the raw request body signed with your webhook secret. Verify it
+against the raw bytes you received with `verify_timestamped_webhook_signature`, before parsing the JSON, so a change to spacing or key order
 cannot slip past the check.
 
 Fetch or rotate the secret from the SDK:
