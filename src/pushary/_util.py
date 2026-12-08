@@ -30,6 +30,9 @@ def deterministic_key(parts: Sequence[str]) -> str:
     return hashlib.sha256(joined.encode("utf-8")).hexdigest()[:40]
 
 
+_DEFERRED_TO_THE_COMPUTER = "defer"
+
+
 def is_approved(status: str, type_: Optional[str], value: Optional[str]) -> bool:
     """Fail-closed approval check.
 
@@ -38,8 +41,9 @@ def is_approved(status: str, type_: Optional[str], value: Optional[str]) -> bool
     Anything not answered (pending, expired, cancelled, or stopped) is not approved.
     """
 
-    if status != "answered":
+    if status != "answered" or value is None:
         return False
+    normalized = value.strip().lower()
     if type_ and type_ != "confirm":
-        return True
-    return value is not None and value.strip().lower() in _AFFIRMATIVE
+        return normalized not in ("", _DEFERRED_TO_THE_COMPUTER)
+    return normalized in _AFFIRMATIVE

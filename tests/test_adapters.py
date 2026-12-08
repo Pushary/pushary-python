@@ -812,6 +812,28 @@ class ResolveCallbackTests(unittest.TestCase):
     def test_rejects_a_forged_signature(self):
         self.assertIsNone(resolve_pushary_callback(self.BODY, "deadbeef", SECRET))
 
+    def _resolved(self, answer, decision_type=None):
+        fields = {"correlationId": "d2", "answer": answer, "answeredAt": ""}
+        if decision_type is not None:
+            fields["type"] = decision_type
+        body = json.dumps(fields)
+        return resolve_pushary_callback(body, sign(body), SECRET)
+
+    def test_an_answered_select_or_input_is_approved_whatever_it_reads(self):
+        self.assertTrue(self._resolved("No refund", "select")["approved"])
+        self.assertTrue(self._resolved("ship it friday", "input")["approved"])
+        self.assertEqual(self._resolved("No refund", "select")["type"], "select")
+
+    def test_a_select_handed_back_to_the_computer_is_not_approved(self):
+        self.assertFalse(self._resolved("defer", "select")["approved"])
+        self.assertFalse(self._resolved("   ", "input")["approved"])
+
+    def test_confirm_and_untyped_callbacks_keep_the_yes_or_no_rule(self):
+        self.assertFalse(self._resolved("no", "confirm")["approved"])
+        self.assertFalse(self._resolved("maybe")["approved"])
+        self.assertFalse(self._resolved("anything", "Select")["approved"])
+        self.assertIsNone(self._resolved("anything", "Select")["type"])
+
 
 def sign_timestamped(body, unix_seconds):
     digest = hmac.new(SECRET.encode(), f"{unix_seconds}.{body}".encode(), hashlib.sha256).hexdigest()

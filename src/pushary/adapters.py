@@ -201,7 +201,8 @@ def _callback_from_body(raw_body: Union[str, bytes]) -> Optional[Dict[str, Any]]
         "correlationId": callback.get("correlationId"),
         "answer": callback.get("answer"),
         "value": callback.get("value"),
-        "approved": is_affirmative(callback.get("answer")),
+        "approved": is_approved("answered", callback.get("type"), callback.get("answer")),
+        "type": callback.get("type"),
         "context": callback.get("context"),
         "answeredAt": callback.get("answeredAt"),
     }

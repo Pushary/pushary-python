@@ -172,6 +172,9 @@ DECISION_ANSWER_SOURCES = frozenset({
 })
 
 
+DECISION_TYPES = ("confirm", "select", "input")
+
+
 def parse_decision_callback(raw_body: Union[str, bytes]) -> Optional[Dict[str, Any]]:
     """Parse a verified decision callback body into a dict, or None if it is not one.
 
@@ -202,6 +205,9 @@ def parse_decision_callback(raw_body: Union[str, bytes]) -> Optional[Dict[str, A
         "value": value if isinstance(value, str) else answer,
         "answeredAt": answered_at if isinstance(answered_at, str) else "",
     }
+    decision_type = parsed.get("type")
+    if isinstance(decision_type, str) and decision_type in DECISION_TYPES:
+        result["type"] = decision_type
     context = parsed.get("context")
     if isinstance(context, str):
         result["context"] = context
