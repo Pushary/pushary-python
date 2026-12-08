@@ -16,6 +16,7 @@ from ._types import (
     DecisionStatus,
     DecisionType,
     EndUserCallStatus,
+    EndUserMessageResult,
     PhoneCallNotPlanned,
     PhoneCallNotPlannedReason,
     PhoneCallStatus,
@@ -42,7 +43,7 @@ from .webhook import (
     verify_webhook_signature,
 )
 
-__version__ = "2.11.0"
+__version__ = "2.12.0"
 
 __all__ = [
     "PusharyServer",
@@ -66,6 +67,7 @@ __all__ = [
     "Decision",
     "DecisionAnswerSource",
     "EndUserCallStatus",
+    "EndUserMessageResult",
     "PlannedPhoneCall",
     "PhoneCallNotPlanned",
     "PhoneCallNotPlannedReason",

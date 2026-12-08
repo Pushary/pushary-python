@@ -60,6 +60,17 @@ class PhoneCallNotPlanned(TypedDict):
     reason: PhoneCallNotPlannedReason
 
 
+class EndUserMessageResult(TypedDict):
+    """Shape returned by ``end_users.message``."""
+
+    messageId: str
+    externalId: str
+    createdAt: str
+    idempotent: bool
+    pushedDevices: int
+    metered: bool
+
+
 class EndUserCallStatus(TypedDict):
     """Shape returned by ``end_users.call_status``. The number is never returned."""
 

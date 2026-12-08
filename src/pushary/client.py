@@ -269,6 +269,7 @@ class PusharyServer:
         body: Optional[Dict[str, Any]] = None,
         params: Optional[Dict[str, Any]] = None,
         timeout_seconds: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
     ) -> Dict[str, Any]:
         url = self._base_url + path
         if params:
@@ -278,7 +279,7 @@ class PusharyServer:
 
         data = json.dumps(body).encode("utf-8") if body is not None else None
         request = urllib.request.Request(
-            url, data=data, method=method, headers=dict(self._headers)
+            url, data=data, method=method, headers={**self._headers, **(headers or {})}
         )
 
         try:

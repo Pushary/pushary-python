@@ -264,6 +264,17 @@ pushary.decisions.answer(decision["decisionId"], "yes")
 pushary.decisions.cancel(decision["decisionId"])
 ```
 
+### Send an end user a message
+
+Send one of your end users a plain message, with no question attached. Requires the Partner plan and a live key.
+
+```python
+sent = pushary.end_users.message("user-123", title="Refund sent", body="Your refund of 40 EUR went out today.", idempotency_key="refund-8812")
+# {"messageId": ..., "externalId": ..., "createdAt": ..., "idempotent": False, "pushedDevices": 1, "metered": True}
+```
+
+The title can be up to 120 characters and the body up to 1,000. Each end user receives at most 20 messages an hour. Each message counts as one decision request. A retry with the same `idempotency_key` and content returns the first message with `idempotent` True and is not counted again. It is pushed again only if no device received the first push (`pushedDevices` 0). The message stays in the end user's inbox until your plan's retention ends.
+
 ## Webhooks
 
 When the end-user answers, Pushary POSTs the result to your `callback_url`. The

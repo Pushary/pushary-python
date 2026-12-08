@@ -23,9 +23,9 @@ class Recorder:
         self.calls = []
         self.result = {} if result is None else result
 
-    def __call__(self, method, path, *, body=None, params=None, timeout_seconds=None):
+    def __call__(self, method, path, *, body=None, params=None, timeout_seconds=None, headers=None):
         self.calls.append(
-            {"method": method, "path": path, "body": body, "params": params}
+            {"method": method, "path": path, "body": body, "params": params, "headers": headers}
         )
         return self.result
 
@@ -539,6 +539,46 @@ class PartnerCallTests(unittest.TestCase):
         self.assertEqual(recorder.last["method"], "GET")
         self.assertEqual(recorder.last["path"], "/end-users/user%2F1%202/calls")
         self.assertEqual(status["country"], "DE")
+
+    def test_message_posts_title_and_body_with_the_idempotency_header(self):
+        client = PusharyServer(api_key=VALID_KEY)
+        captured = {}
+
+        def fake_urlopen(request, timeout=None):
+            captured["url"] = request.full_url
+            captured["method"] = request.get_method()
+            captured["body"] = json.loads(request.data.decode("utf-8"))
+            captured["key"] = request.get_header("Idempotency-key")
+            captured["auth"] = request.get_header("Authorization")
+            return _fake_response({"messageId": "msg-1", "externalId": "user/1 2", "createdAt": "2026-12-08T12:00:00.000Z", "idempotent": False, "pushedDevices": 1, "metered": True})
+
+        with mock.patch("pushary.client.urllib.request.urlopen", fake_urlopen):
+            result = client.end_users.message("user/1 2", title="Refund sent", body="It went out today.", idempotency_key="refund-1")
+        self.assertEqual(captured["method"], "POST")
+        self.assertTrue(captured["url"].endswith("/end-users/user%2F1%202/messages"))
+        self.assertEqual(captured["body"], {"title": "Refund sent", "body": "It went out today."})
+        self.assertEqual(captured["key"], "refund-1")
+        self.assertEqual(captured["auth"], f"Bearer {VALID_KEY}")
+        self.assertEqual(result["messageId"], "msg-1")
+
+    def test_message_without_a_key_sends_no_idempotency_header(self):
+        client = PusharyServer(api_key=VALID_KEY)
+        recorder = Recorder({"messageId": "msg-2"})
+        client.end_users._request = recorder
+        client.end_users.message("u1", title="Hi", body="Hello")
+        self.assertIsNone(recorder.last["headers"])
+        self.assertEqual(recorder.last["body"], {"title": "Hi", "body": "Hello"})
+
+    def test_message_raises_when_the_end_user_is_rate_limited(self):
+        client = PusharyServer(api_key=VALID_KEY)
+        error = urllib.error.HTTPError(
+            "https://pushary.com/api/v1/server/end-users/u9/messages", 429, "Too Many Requests", {},
+            io.BytesIO(b'{"error":"end_user_message_rate_limited","code":"end_user_message_rate_limited"}'),
+        )
+        with mock.patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaises(PusharyError) as ctx:
+                client.end_users.message("u9", title="Hi", body="Hello")
+        self.assertEqual(ctx.exception.status, 429)
 
     def test_call_status_raises_on_an_end_user_who_never_connected(self):
         client = PusharyServer(api_key=VALID_KEY)
