@@ -322,6 +322,12 @@ disconnects. Verify its `Pushary-Signature` with
 `externalId`, `channel` and `occurredAt`, or `None` for any other body. Retries
 repeat the same `eventId`.
 
+To also learn when an end user's phone or Mac connects, turn on **Also send
+connect events** under the URL, then call `parse_connection_event(request.data)`
+(2.11.0 or later). It returns both kinds, with `event` set to
+`enrollment.connected` or `enrollment.disconnected`. `parse_enrollment_event`
+keeps returning only disconnects.
+
 `request.data` is the raw request body Flask captured, which is exactly what the
 signature was computed over. Do not re-serialize the parsed JSON before
 verifying.

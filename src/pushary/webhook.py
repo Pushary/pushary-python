@@ -264,3 +264,41 @@ def parse_enrollment_event(raw_body: Union[str, bytes]) -> Optional[EnrollmentEv
         "channel": channel,
         "occurredAt": occurred_at,
     }
+
+
+class ConnectionEvent(TypedDict):
+    """A connect or a disconnect sent to your events URL. Read ``event`` to tell them apart."""
+
+    event: Literal["enrollment.connected", "enrollment.disconnected"]
+    eventId: str
+    externalId: str
+    channel: str
+    occurredAt: str
+
+
+def parse_connection_event(raw_body: Union[str, bytes]) -> Optional[ConnectionEvent]:
+    """Parse a verified events URL body into a connect or a disconnect, or None.
+
+    Verify the signature FIRST with ``verify_timestamped_webhook_signature``. Retries repeat
+    the same ``eventId``.
+    """
+
+    try:
+        parsed = json.loads(raw_body)
+    except (ValueError, UnicodeDecodeError):
+        return None
+    if not isinstance(parsed, dict) or parsed.get("event") != "enrollment.connected":
+        return parse_enrollment_event(raw_body)
+    event_id = _text_field(parsed, "eventId")
+    external_id = _text_field(parsed, "externalId")
+    channel = _text_field(parsed, "channel")
+    occurred_at = _text_field(parsed, "occurredAt")
+    if event_id is None or external_id is None or channel is None or occurred_at is None:
+        return None
+    return {
+        "event": "enrollment.connected",
+        "eventId": event_id,
+        "externalId": external_id,
+        "channel": channel,
+        "occurredAt": occurred_at,
+    }

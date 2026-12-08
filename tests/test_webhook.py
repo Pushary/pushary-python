@@ -9,6 +9,7 @@ from pushary import (
     DEFAULT_SIGNATURE_TOLERANCE_SECONDS,
     SIGNATURE_HEADER,
     TIMESTAMPED_SIGNATURE_HEADER,
+    parse_connection_event,
     parse_decision_callback,
     parse_enrollment_event,
     verify_timestamped_webhook_signature,
@@ -110,6 +111,31 @@ class ParseDecisionCallbackTests(unittest.TestCase):
     def test_rejects_non_json(self):
         self.assertIsNone(parse_decision_callback("not json"))
         self.assertIsNone(parse_decision_callback("[1,2,3]"))
+
+
+class ParseConnectionEventTests(unittest.TestCase):
+    CONNECTED = {
+        "event": "enrollment.connected",
+        "eventId": "evt_2",
+        "externalId": "customer_7",
+        "channel": "mac",
+        "occurredAt": "2026-12-08T10:00:00.000Z",
+    }
+
+    def test_parses_a_connect_and_a_disconnect(self):
+        self.assertEqual(parse_connection_event(json.dumps({**self.CONNECTED, "later": True})), self.CONNECTED)
+        disconnected = {**self.CONNECTED, "event": "enrollment.disconnected"}
+        self.assertEqual(parse_connection_event(json.dumps(disconnected)), disconnected)
+
+    def test_the_disconnect_parser_still_ignores_a_connect(self):
+        self.assertIsNone(parse_enrollment_event(json.dumps(self.CONNECTED)))
+
+    def test_returns_none_for_an_unknown_event_or_a_missing_field(self):
+        self.assertIsNone(parse_connection_event(json.dumps({**self.CONNECTED, "event": "enrollment.paused"})))
+        for field in self.CONNECTED:
+            body = {key: value for key, value in self.CONNECTED.items() if key != field}
+            self.assertIsNone(parse_connection_event(json.dumps(body)))
+        self.assertIsNone(parse_connection_event("not json"))
 
 
 class ParseEnrollmentEventTests(unittest.TestCase):
