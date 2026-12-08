@@ -297,6 +297,10 @@ check = pushary.evaluate_authorization(
 # {"verdict": "allow", "policy": "refund.create", "authorizationId": None, "dryRun": True}
 ```
 
+A rule that asks a person can also set `expires_in_seconds`, how long they have to
+answer, and `call_after_seconds`, when to phone them (2.14.0 or later). When time
+runs out, the action is not approved.
+
 A dry run records nothing. See [Rules for your end users' actions](https://pushary.com/docs/agents/rules).
 
 ## Webhooks

@@ -92,6 +92,30 @@ class AuthorizationRulesResourceTests(unittest.TestCase):
         self.assertEqual(recorder.last["body"]["conditions"], [])
         self.assertNotIn("description", recorder.last["body"])
 
+    def test_create_sends_answer_time_and_call_on_a_rule_that_asks(self):
+        recorder = Recorder({"rule": STORED_RULE})
+        AuthorizationRulesResource(recorder).create(
+            "refund.create", "require_approval", expires_in_seconds=1800, call_after_seconds=300
+        )
+        self.assertEqual(recorder.last["body"]["expiresInSeconds"], 1800)
+        self.assertEqual(recorder.last["body"]["callAfterSeconds"], 300)
+
+    def test_create_leaves_timing_out_when_not_given(self):
+        recorder = Recorder({"rule": STORED_RULE})
+        AuthorizationRulesResource(recorder).create("refund.create", "require_approval")
+        self.assertNotIn("expiresInSeconds", recorder.last["body"])
+        self.assertNotIn("callAfterSeconds", recorder.last["body"])
+
+    def test_update_replaces_the_rule_with_its_timing(self):
+        recorder = Recorder({"rule": STORED_RULE})
+        AuthorizationRulesResource(recorder).update(
+            "rule/1", tool_pattern="refund.create", effect="require_approval", conditions=[], expires_in_seconds=600
+        )
+        self.assertEqual(
+            recorder.last["body"],
+            {"toolPattern": "refund.create", "effect": "require_approval", "conditions": [], "expiresInSeconds": 600},
+        )
+
     def test_update_sends_only_what_changed_to_the_escaped_id(self):
         recorder = Recorder({"rule": {**STORED_RULE, "enabled": False}})
         rule = AuthorizationRulesResource(recorder).update("rule/1", enabled=False)

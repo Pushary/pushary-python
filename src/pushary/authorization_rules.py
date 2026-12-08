@@ -13,6 +13,15 @@ RequestFn = Callable[..., Dict[str, Any]]
 _UNSET: Any = object()
 
 
+def _approval_timing(expires_in_seconds: Optional[int], call_after_seconds: Optional[int]) -> Dict[str, int]:
+    timing: Dict[str, int] = {}
+    if expires_in_seconds is not None:
+        timing["expiresInSeconds"] = expires_in_seconds
+    if call_after_seconds is not None:
+        timing["callAfterSeconds"] = call_after_seconds
+    return timing
+
+
 def _rule_path(rule_id: str) -> str:
     return f"/authorization-rules/{quote(str(rule_id), safe='')}"
 
@@ -37,8 +46,14 @@ class AuthorizationRulesResource:
         conditions: Sequence[Dict[str, Any]] = (),
         *,
         description: Optional[str] = None,
+        expires_in_seconds: Optional[int] = None,
+        call_after_seconds: Optional[int] = None,
     ) -> Dict[str, Any]:
         """Create a rule. ``effect`` is "allow", "deny" or "require_approval".
+
+        On a "require_approval" rule, ``expires_in_seconds`` (60 to 86400) is how
+        long the person has to answer, and ``call_after_seconds`` (60 to 3600) phones
+        them if they have not. When time runs out, the action is not approved.
 
         Raises ``PusharyError`` with status 400 for an invalid rule and 409 when
         the site already holds 200 rules.
@@ -48,6 +63,7 @@ class AuthorizationRulesResource:
             "toolPattern": tool_pattern,
             "effect": effect,
             "conditions": list(conditions),
+            **_approval_timing(expires_in_seconds, call_after_seconds),
         }
         if description is not None:
             body["description"] = description
@@ -62,11 +78,14 @@ class AuthorizationRulesResource:
         conditions: Optional[Sequence[Dict[str, Any]]] = None,
         description: Any = _UNSET,
         enabled: Optional[bool] = None,
+        expires_in_seconds: Optional[int] = None,
+        call_after_seconds: Optional[int] = None,
     ) -> Dict[str, Any]:
         """Change a rule.
 
         To change what the rule says, pass ``tool_pattern``, ``effect`` and
-        ``conditions`` together. Pass ``enabled=False`` to turn it off, and
+        ``conditions`` together, with ``expires_in_seconds`` and
+        ``call_after_seconds`` if the rule keeps them. Leaving them out clears them. Pass ``enabled=False`` to turn it off, and
         ``description=None`` to clear the description.
         """
 
@@ -77,6 +96,7 @@ class AuthorizationRulesResource:
             body["effect"] = effect
         if conditions is not None:
             body["conditions"] = list(conditions)
+        body.update(_approval_timing(expires_in_seconds, call_after_seconds))
         if description is not _UNSET:
             body["description"] = description
         if enabled is not None:
