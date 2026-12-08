@@ -275,6 +275,30 @@ sent = pushary.end_users.message("user-123", title="Refund sent", body="Your ref
 
 The title can be up to 120 characters and the body up to 1,000. Each end user receives at most 20 messages an hour. Each message counts as one decision request. A retry with the same `idempotency_key` and content returns the first message with `idempotent` True and is not counted again. It is pushed again only if no device received the first push (`pushedDevices` 0). The message stays in the end user's inbox until your plan's retention ends.
 
+### Rules for your end users' actions
+
+Rules let policy answer `authorize` without asking a person. Use your full-access
+key. Requires the Partner plan. Since 2.13.0.
+
+```python
+rule = pushary.authorization_rules.create(
+    "refund.create",
+    "allow",
+    [{"parameter": "amount", "operator": "lt", "value": 50}],
+)
+
+pushary.authorization_rules.list()
+pushary.authorization_rules.update(rule["id"], enabled=False)
+pushary.authorization_rules.delete(rule["id"])
+
+check = pushary.evaluate_authorization(
+    "refund.create", parameters={"amount": 20}, dry_run=True
+)
+# {"verdict": "allow", "policy": "refund.create", "authorizationId": None, "dryRun": True}
+```
+
+A dry run records nothing. See [Rules for your end users' actions](https://pushary.com/docs/agents/rules).
+
 ## Webhooks
 
 When the end-user answers, Pushary POSTs the result to your `callback_url`. The

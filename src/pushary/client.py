@@ -14,6 +14,7 @@ import urllib.request
 from typing import Any, Dict, Optional
 from urllib.parse import quote, urlencode
 
+from .authorization_rules import AuthorizationRulesResource
 from .decisions import DecisionsResource
 from .end_users import EndUsersResource
 from .keys import KeysResource
@@ -56,6 +57,7 @@ class PusharyServer:
         self.end_users = EndUsersResource(self._request)
         self.keys = KeysResource(self._request)
         self.reminders = RemindersResource(self._request)
+        self.authorization_rules = AuthorizationRulesResource(self._request)
 
     def evaluate_authorization(
         self,
@@ -68,6 +70,7 @@ class PusharyServer:
         external_id: Optional[str] = None,
         question: Optional[str] = None,
         agent_name: Optional[str] = None,
+        dry_run: bool = False,
     ) -> Dict[str, Any]:
         """What the site's policy says about one action, with nobody paged.
 
@@ -80,6 +83,9 @@ class PusharyServer:
         When the agent was stopped the result also carries ``stopped`` True and
         ``handoffAction`` "stop". A caller that sends "requires_human" to its own
         approver must stop instead when ``stopped`` is True.
+
+        With ``dry_run=True`` nothing is recorded, ``authorizationId`` is None
+        and the result carries ``dryRun`` True. A bound key gets a 403.
         """
 
         # Built once and sent to both this call and any ask that follows, so the
@@ -95,6 +101,8 @@ class PusharyServer:
             "agentName": agent_name,
         }
         body = {key: value for key, value in subject.items() if value is not None}
+        if dry_run:
+            body["dryRun"] = True
         return self._request("POST", "/authorize", body=body)
 
     def authorize(

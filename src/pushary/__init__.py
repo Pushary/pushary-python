@@ -24,6 +24,7 @@ from ._types import (
     WebhookSecretResponse,
 )
 from ._util import deterministic_key, is_approved
+from .authorization_rules import AuthorizationRulesResource
 from .client import PusharyServer
 from .decisions import DecisionsResource
 from .end_users import EndUsersResource
@@ -43,10 +44,11 @@ from .webhook import (
     verify_webhook_signature,
 )
 
-__version__ = "2.12.0"
+__version__ = "2.13.0"
 
 __all__ = [
     "PusharyServer",
+    "AuthorizationRulesResource",
     "DecisionsResource",
     "EndUsersResource",
     "KeysResource",
