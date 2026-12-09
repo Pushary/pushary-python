@@ -69,6 +69,7 @@ class DecisionsResource:
         require_reachable: Optional[bool] = None,
         approval_url: Optional[bool] = None,
         escalate: Optional[Dict[str, Any]] = None,
+        fallback: Optional[Dict[str, Any]] = None,
         request_timeout_seconds: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Create a decision and ask one end-user to approve it.
@@ -93,6 +94,13 @@ class DecisionsResource:
         (since 2.9.0): ``{"call": False}`` never calls, ``{"call": {"afterSeconds": N}}``
         rings N seconds (60 to 3600) after the decision opens. Leave it out to apply
         your Calls settings. Only a full-access key can ask for a call.
+        ``fallback`` (since 2.16.0) also sends the question as a push to someone
+        else if the end user has not answered after ``afterSeconds`` (60 to 86400,
+        less than the answer time): ``{"externalId": "manager-7", "afterSeconds": 600}``
+        or ``{"team": {"targetKind": "role", "targetRole": "admin"}}``. Without
+        ``afterSeconds`` the matching rule's delay applies. Whoever answers first
+        decides. A full-access key can send either target; a key bound to one end
+        user can send only a ``team`` fallback.
 
         Returns a dict with ``decisionId``, ``pollUrl``, ``decisionPageUrl``, the
         current ``status``, and (for a decision addressed to an end-user)
@@ -126,6 +134,7 @@ class DecisionsResource:
             "requireReachable": require_reachable,
             "approvalUrl": approval_url,
             "escalate": escalate,
+            "fallback": fallback,
         }
         for key, value in optional.items():
             if value is not None:
@@ -156,6 +165,7 @@ class DecisionsResource:
         require_reachable: Optional[bool] = None,
         approval_url: Optional[bool] = None,
         escalate: Optional[Dict[str, Any]] = None,
+        fallback: Optional[Dict[str, Any]] = None,
         timeout_seconds: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Create a decision and block until the human answers or the deadline passes.
@@ -176,7 +186,7 @@ class DecisionsResource:
         ``type``, and a fail-closed ``approved`` flag (true only when answered and,
         for a confirm, affirmative). With ``approval_url=True`` it also carries the
         ``approvalUrl`` the create response returned, when there is one. It carries
-        ``phoneCall`` or ``phoneCallNotPlanned`` from the create response, and
+        ``phoneCall`` or ``phoneCallNotPlanned`` and ``fallback`` from the create response, and
         ``answeredVia`` and ``note`` once answered, when the server sends them.
         ``status`` is "stopped" when the workspace kill switch refused the create:
         no decision was opened, so the ``decisionId`` is not one to poll. It is
@@ -208,6 +218,7 @@ class DecisionsResource:
             require_reachable=require_reachable,
             approval_url=approval_url,
             escalate=escalate,
+            fallback=fallback,
             idempotency_key=key,
             wait=False,
             request_timeout_seconds=budget or 65.0,
@@ -304,7 +315,7 @@ class DecisionsResource:
         return self._request("POST", "/webhook-secret")
 
 
-_PHONE_CALL_PLAN_KEYS = ("phoneCall", "phoneCallNotPlanned")
+_PHONE_CALL_PLAN_KEYS = ("phoneCall", "phoneCallNotPlanned", "fallback", "fallbackNotPlanned")
 _ANSWER_ORIGIN_KEYS = ("answeredVia", "note")
 
 

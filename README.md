@@ -253,6 +253,31 @@ says yes with a condition, the decision is recorded as a deny and `note` carries
 words. `call_status` never returns the number, and raises a 404 `PusharyError` for an
 end user who never connected.
 
+### Ask a fallback person when the end user does not answer
+
+Since 2.16.0. `fallback` sends the same question as a push to someone else if the end
+user has not answered after `afterSeconds` (60 to 86,400, less than the answer time).
+Name one end user who connected a device on your site, or a team target. Whoever
+answers first decides. Without `afterSeconds`, the matching rule's fallback delay
+applies. A full-access key can send either target. A key bound to one end user
+can send a `team` fallback but not an `externalId`.
+
+```python
+decision = pushary.decisions.create(
+    "Refund 240 EUR to order 1182?",
+    external_id="user-123",
+    fallback={"externalId": "manager-7", "afterSeconds": 600},
+)
+# decision["fallback"]: {"status": "scheduled", "afterSeconds": 600, "sendsAt": ..., "externalId": "manager-7"}
+
+later = pushary.decisions.get(decision["decisionId"])
+# later["answeredBy"]: {"kind": "end_user", ...} or {"kind": "fallback", "externalId" or "userId": ...}
+```
+
+A team target is `{"team": {"targetKind": "role", "targetRole": "admin"}}`. Your events
+URL gets `decision.fallback_sent`, or `decision.fallback_undeliverable` when nobody can
+receive it and the question stays with the end user.
+
 ### Answer or cancel on their behalf
 
 If your own interface collected the answer, record it so any waiting call
@@ -300,6 +325,9 @@ check = pushary.evaluate_authorization(
 A rule that asks a person can also set `expires_in_seconds`, how long they have to
 answer, and `call_after_seconds`, when to phone them (2.14.0 or later). When time
 runs out, the action is not approved.
+
+It can also set `fallback_team` and `fallback_after_seconds` (2.16.0 or later): if
+the end user has not answered by then, those workspace members get the question too.
 
 Pass `external_id` on create to make a rule for one enrolled end user (2.15.0 or
 later). When one of their rules names an action, only their rules decide it for

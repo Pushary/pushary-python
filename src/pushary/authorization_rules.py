@@ -15,12 +15,21 @@ RequestFn = Callable[..., Dict[str, Any]]
 _UNSET: Any = object()
 
 
-def _approval_timing(expires_in_seconds: Optional[int], call_after_seconds: Optional[int]) -> Dict[str, int]:
-    timing: Dict[str, int] = {}
+def _approval_timing(
+    expires_in_seconds: Optional[int],
+    call_after_seconds: Optional[int],
+    fallback_after_seconds: Optional[int] = None,
+    fallback_team: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    timing: Dict[str, Any] = {}
     if expires_in_seconds is not None:
         timing["expiresInSeconds"] = expires_in_seconds
     if call_after_seconds is not None:
         timing["callAfterSeconds"] = call_after_seconds
+    if fallback_after_seconds is not None:
+        timing["fallbackAfterSeconds"] = fallback_after_seconds
+    if fallback_team is not None:
+        timing["fallbackTeam"] = fallback_team
     return timing
 
 
@@ -51,6 +60,8 @@ class AuthorizationRulesResource:
         description: Optional[str] = None,
         expires_in_seconds: Optional[int] = None,
         call_after_seconds: Optional[int] = None,
+        fallback_after_seconds: Optional[int] = None,
+        fallback_team: Optional[Dict[str, str]] = None,
         external_id: Optional[str] = None,
     ) -> AuthorizationRule:
         """Create a rule. ``effect`` is "allow", "deny" or "require_approval".
@@ -61,6 +72,10 @@ class AuthorizationRulesResource:
         On a "require_approval" rule, ``expires_in_seconds`` (60 to 86400) is how
         long the person has to answer, and ``call_after_seconds`` (60 to 3600) phones
         them if they have not. When time runs out, the action is not approved.
+        ``fallback_team`` (``{"targetKind": "role", "targetRole": "admin"}`` or
+        ``{"targetKind": "member", "targetUserId": ...}``) and
+        ``fallback_after_seconds`` (60 to 86400) also ask those workspace members
+        when the end user has not answered by then. A team needs the delay.
 
         Raises ``PusharyError`` with status 400 for an invalid rule or an end user
         who is not enrolled, and 409 when the site already holds 200 workspace
@@ -71,7 +86,7 @@ class AuthorizationRulesResource:
             "toolPattern": tool_pattern,
             "effect": effect,
             "conditions": list(conditions),
-            **_approval_timing(expires_in_seconds, call_after_seconds),
+            **_approval_timing(expires_in_seconds, call_after_seconds, fallback_after_seconds, fallback_team),
         }
         if description is not None:
             body["description"] = description
@@ -90,12 +105,14 @@ class AuthorizationRulesResource:
         enabled: Optional[bool] = None,
         expires_in_seconds: Optional[int] = None,
         call_after_seconds: Optional[int] = None,
+        fallback_after_seconds: Optional[int] = None,
+        fallback_team: Optional[Dict[str, str]] = None,
     ) -> Dict[str, Any]:
         """Change a rule.
 
         To change what the rule says, pass ``tool_pattern``, ``effect`` and
         ``conditions`` together, with ``expires_in_seconds`` and
-        ``call_after_seconds`` if the rule keeps them. Leaving them out clears them. Pass ``enabled=False`` to turn it off, and
+        ``call_after_seconds``, ``fallback_after_seconds`` and ``fallback_team`` if the rule keeps them. Leaving them out clears them. Pass ``enabled=False`` to turn it off, and
         ``description=None`` to clear the description.
         """
 
@@ -106,7 +123,7 @@ class AuthorizationRulesResource:
             body["effect"] = effect
         if conditions is not None:
             body["conditions"] = list(conditions)
-        body.update(_approval_timing(expires_in_seconds, call_after_seconds))
+        body.update(_approval_timing(expires_in_seconds, call_after_seconds, fallback_after_seconds, fallback_team))
         if description is not _UNSET:
             body["description"] = description
         if enabled is not None:

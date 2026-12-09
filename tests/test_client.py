@@ -483,6 +483,30 @@ class StructuredActionModelTests(unittest.TestCase):
         self.assertEqual(body["parameters"], {"amount": 12, "urgent": True})
 
 
+class DecisionFallbackTests(unittest.TestCase):
+    def test_fallback_reaches_the_wire_from_create_and_ask(self):
+        recorder = Recorder({"decisionId": "d1", "status": "answered", "answered": True, "value": "yes", "type": "confirm"})
+        decisions = DecisionsResource(recorder)
+
+        decisions.create("Refund?", external_id="u1", fallback={"externalId": "manager-7", "afterSeconds": 600})
+        self.assertEqual(recorder.last["body"]["fallback"], {"externalId": "manager-7", "afterSeconds": 600})
+
+        team = {"team": {"targetKind": "role", "targetRole": "admin"}}
+        decisions.ask("Refund?", external_id="u1", fallback=team)
+        self.assertEqual(recorder.last["body"]["fallback"], team)
+
+    def test_create_without_fallback_sends_no_fallback_key(self):
+        recorder = Recorder({"decisionId": "d1", "status": "pending"})
+        DecisionsResource(recorder).create("Refund?", external_id="u1")
+        self.assertNotIn("fallback", recorder.last["body"])
+
+    def test_ask_carries_the_scheduled_fallback(self):
+        scheduled = {"status": "scheduled", "afterSeconds": 600, "sendsAt": "2026-12-09T10:10:00.000Z", "externalId": "manager-7"}
+        recorder = Recorder({"decisionId": "d1", "status": "answered", "answered": True, "value": "yes", "type": "confirm", "fallback": scheduled})
+        result = DecisionsResource(recorder).ask("Refund?", external_id="u1", fallback={"externalId": "manager-7", "afterSeconds": 600})
+        self.assertEqual(result["fallback"], scheduled)
+
+
 class PartnerCallTests(unittest.TestCase):
     def test_escalate_reaches_the_wire_from_create_and_ask(self):
         recorder = Recorder({"decisionId": "d1", "status": "answered", "answered": True, "value": "yes", "type": "confirm"})

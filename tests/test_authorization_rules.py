@@ -124,11 +124,30 @@ class AuthorizationRulesResourceTests(unittest.TestCase):
         self.assertEqual(recorder.last["body"]["expiresInSeconds"], 1800)
         self.assertEqual(recorder.last["body"]["callAfterSeconds"], 300)
 
+    def test_create_sends_the_fallback_team_and_delay(self):
+        recorder = Recorder({"rule": STORED_RULE})
+        team = {"targetKind": "role", "targetRole": "admin"}
+        AuthorizationRulesResource(recorder).create(
+            "refund.create", "require_approval", fallback_after_seconds=600, fallback_team=team
+        )
+        self.assertEqual(recorder.last["body"]["fallbackAfterSeconds"], 600)
+        self.assertEqual(recorder.last["body"]["fallbackTeam"], team)
+
+    def test_update_keeps_the_fallback_when_given(self):
+        recorder = Recorder({"rule": STORED_RULE})
+        AuthorizationRulesResource(recorder).update(
+            "rule-1", tool_pattern="refund.create", effect="require_approval", conditions=[], fallback_after_seconds=300
+        )
+        self.assertEqual(recorder.last["body"]["fallbackAfterSeconds"], 300)
+        self.assertNotIn("fallbackTeam", recorder.last["body"])
+
     def test_create_leaves_timing_out_when_not_given(self):
         recorder = Recorder({"rule": STORED_RULE})
         AuthorizationRulesResource(recorder).create("refund.create", "require_approval")
         self.assertNotIn("expiresInSeconds", recorder.last["body"])
         self.assertNotIn("callAfterSeconds", recorder.last["body"])
+        self.assertNotIn("fallbackAfterSeconds", recorder.last["body"])
+        self.assertNotIn("fallbackTeam", recorder.last["body"])
 
     def test_update_replaces_the_rule_with_its_timing(self):
         recorder = Recorder({"rule": STORED_RULE})

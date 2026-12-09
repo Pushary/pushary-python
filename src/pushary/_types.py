@@ -7,7 +7,7 @@ editors and type checkers can help, without forcing any runtime conversion.
 
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 try:  # TypedDict and Literal live in typing on Python 3.9+
     from typing import Literal, TypedDict
@@ -105,6 +105,8 @@ class CreateDecisionResponse(TypedDict, total=False):
     handoffAction: Literal["stop"]
     phoneCall: PlannedPhoneCall
     phoneCallNotPlanned: PhoneCallNotPlanned
+    fallback: Dict[str, Any]
+    """The fallback person planned for this decision: ``status``, ``afterSeconds``, ``sendsAt`` and ``externalId`` or ``team``."""
 
 
 class Decision(TypedDict, total=False):
@@ -129,6 +131,10 @@ class Decision(TypedDict, total=False):
     hint: str
     answeredVia: Optional[DecisionAnswerSource]
     note: Optional[str]
+    fallback: Dict[str, Any]
+    """The fallback person planned for this decision and where it stands (2.16.0 or later)."""
+    answeredBy: Dict[str, str]
+    """Who answered a decision for one end user: ``kind`` "end_user" or "fallback", with ``externalId`` or ``userId``."""
 
 
 class CancelDecisionResponse(TypedDict, total=False):
