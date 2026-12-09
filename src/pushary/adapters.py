@@ -529,6 +529,7 @@ class AdapterKernel:
         callback_url: Optional[str] = None,
         approval_url: Optional[bool] = None,
         timeout_seconds: Optional[float] = None,
+        fallback: Optional[Dict[str, Any]] = None,
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
     ) -> Dict[str, Any]:
@@ -557,6 +558,7 @@ class AdapterKernel:
             callback_url=callback_url,
             approval_url=approval_url,
             timeout_seconds=timeout_seconds,
+            fallback=fallback,
             # The node/step name doubles as the action label. The default is not
             # sent: grouping every unnamed ask across every framework under one
             # bucket would mine into a suggestion to auto-approve "ask-human",
@@ -586,6 +588,7 @@ class AdapterKernel:
         expires_in_seconds: Optional[int] = None,
         require_reachable: Optional[bool] = None,
         approval_url: Optional[bool] = None,
+        fallback: Optional[Dict[str, Any]] = None,
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
     ) -> Dict[str, Any]:
@@ -615,6 +618,7 @@ class AdapterKernel:
             require_reachable=require_reachable,
             callback_url=callback_url,
             approval_url=approval_url,
+            fallback=fallback,
             tool_name=node if node != _DEFAULT_NODE else None,
             idempotency_key=idempotency_key,
             wait=False,
@@ -639,6 +643,7 @@ class AdapterKernel:
         timeout_seconds: Optional[float] = None,
         require_reachable: Optional[bool] = None,
         policy: bool = True,
+        fallback: Optional[Dict[str, Any]] = None,
     ) -> ApprovalGate:
         """Build a request-time approval gate.
 
@@ -739,6 +744,7 @@ class AdapterKernel:
                 expires_in_seconds=expires_in_seconds,
                 timeout_seconds=timeout_seconds,
                 require_reachable=require_reachable,
+                fallback=fallback,
                 # The gated tool, recorded on the decision so it can be grouped
                 # and matched later instead of surviving only as prose.
                 tool_name=ask.tool_name,
@@ -774,6 +780,7 @@ class AdapterKernel:
         timeout_seconds: Optional[float] = None,
         require_reachable: Optional[bool] = None,
         policy: bool = True,
+        fallback: Optional[Dict[str, Any]] = None,
     ) -> Protect:
         """Build a protector: authorization, escalation and execution in one call.
 
@@ -823,6 +830,7 @@ class AdapterKernel:
             timeout_seconds=timeout_seconds,
             require_reachable=require_reachable,
             policy=policy,
+            fallback=fallback,
         )
 
         def protect(

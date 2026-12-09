@@ -215,6 +215,32 @@ class ActionLabelTests(unittest.TestCase):
         self.assertEqual(decisions.create_calls[0]["tool_name"], "deploy.run")
 
 
+class FallbackTests(unittest.TestCase):
+    FALLBACK = {"team": {"targetKind": "role", "targetRole": "admin"}, "afterSeconds": 300}
+
+    def _ask(self):
+        return ApprovalAsk(tool_name="issue_refund", call_id="call_1", session_id="sess_1", question="Approve?", external_id="user_1")
+
+    def test_sends_the_backup_person_on_the_blocking_durable_and_gated_asks(self):
+        decisions = FakeDecisions(
+            ask_result={"answered": True, "approved": True, "value": "yes", "decisionId": "d1"},
+            create_result={"decisionId": "d9", "status": "pending"},
+        )
+        with WithFakeClient(FakeClient(decisions=decisions)):
+            kernel.ask_human("Refund?", external_id="user_1", fallback=self.FALLBACK)
+            kernel.create_durable_decision("Refund?", external_id="user_1", idempotency_key="run_1", fallback=self.FALLBACK)
+            kernel.create_gate(fallback=self.FALLBACK)(self._ask())
+        self.assertEqual([c["fallback"] for c in decisions.ask_calls], [self.FALLBACK, self.FALLBACK])
+        self.assertEqual(decisions.create_calls[0]["fallback"], self.FALLBACK)
+
+    def test_sends_no_backup_person_unless_one_is_configured(self):
+        decisions = FakeDecisions(ask_result={"answered": True, "approved": True, "value": "yes", "decisionId": "d1"})
+        with WithFakeClient(FakeClient(decisions=decisions)):
+            kernel.ask_human("Refund?", external_id="user_1")
+            kernel.create_gate()(self._ask())
+        self.assertEqual([c["fallback"] for c in decisions.ask_calls], [None, None])
+
+
 class GateTests(unittest.TestCase):
     def _ask(self):
         return ApprovalAsk(

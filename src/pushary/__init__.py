@@ -45,7 +45,7 @@ from .webhook import (
     verify_webhook_signature,
 )
 
-__version__ = "2.16.0"
+__version__ = "2.17.0"
 
 __all__ = [
     "PusharyServer",
