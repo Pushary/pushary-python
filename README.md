@@ -301,6 +301,11 @@ A rule that asks a person can also set `expires_in_seconds`, how long they have 
 answer, and `call_after_seconds`, when to phone them (2.14.0 or later). When time
 runs out, the action is not approved.
 
+Pass `external_id` on create to make a rule for one enrolled end user (2.15.0 or
+later). When one of their rules names an action, only their rules decide it for
+them; otherwise your workspace rules do. `list(external_id=...)` returns only that
+person's rules. Each end user can have 50 rules.
+
 A dry run records nothing. See [Rules for your end users' actions](https://pushary.com/docs/agents/rules).
 
 ## Webhooks

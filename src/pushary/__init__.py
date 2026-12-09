@@ -8,6 +8,7 @@ runtime dependencies, stdlib only.
 from __future__ import annotations
 
 from ._types import (
+    AuthorizationRule,
     CancelDecisionResponse,
     CreateDecisionResponse,
     CreatedDecisionStatus,
@@ -44,7 +45,7 @@ from .webhook import (
     verify_webhook_signature,
 )
 
-__version__ = "2.14.0"
+__version__ = "2.15.0"
 
 __all__ = [
     "PusharyServer",
@@ -70,6 +71,7 @@ __all__ = [
     "DecisionAnswerSource",
     "EndUserCallStatus",
     "EndUserMessageResult",
+    "AuthorizationRule",
     "PlannedPhoneCall",
     "PhoneCallNotPlanned",
     "PhoneCallNotPlannedReason",

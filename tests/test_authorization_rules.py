@@ -17,6 +17,7 @@ STORED_RULE = {
     "effect": "allow",
     "conditions": [{"parameter": "amount", "operator": "lt", "value": 50}],
     "description": None,
+    "externalId": None,
     "enabled": True,
     "createdAt": "2026-12-08T10:00:00.000Z",
     "updatedAt": "2026-12-08T10:00:00.000Z",
@@ -29,7 +30,7 @@ class Recorder:
         self.result = result
 
     def __call__(self, method, path, *, body=None, params=None, timeout_seconds=None):
-        self.calls.append({"method": method, "path": path, "body": body})
+        self.calls.append({"method": method, "path": path, "body": body, "params": params})
         return self.result
 
     @property
@@ -61,6 +62,29 @@ class AuthorizationRulesResourceTests(unittest.TestCase):
         self.assertEqual(recorder.last["method"], "GET")
         self.assertEqual(recorder.last["path"], "/authorization-rules")
         self.assertEqual(rules, [STORED_RULE])
+
+    def test_list_asks_for_every_rule_by_default(self):
+        recorder = Recorder({"rules": []})
+        AuthorizationRulesResource(recorder).list()
+        self.assertIsNone(recorder.last["params"])
+
+    def test_list_filters_to_one_end_user(self):
+        alice_rule = {**STORED_RULE, "externalId": "alice"}
+        recorder = Recorder({"rules": [alice_rule]})
+        rules = AuthorizationRulesResource(recorder).list(external_id="alice")
+        self.assertEqual(recorder.last["params"], {"externalId": "alice"})
+        self.assertEqual(rules[0]["externalId"], "alice")
+
+    def test_create_sends_the_end_user(self):
+        recorder = Recorder({"rule": {**STORED_RULE, "externalId": "alice"}})
+        rule = AuthorizationRulesResource(recorder).create("refund.create", "deny", external_id="alice")
+        self.assertEqual(recorder.last["body"]["externalId"], "alice")
+        self.assertEqual(rule["externalId"], "alice")
+
+    def test_create_without_an_end_user_sends_none(self):
+        recorder = Recorder({"rule": STORED_RULE})
+        AuthorizationRulesResource(recorder).create("refund.create", "deny")
+        self.assertNotIn("externalId", recorder.last["body"])
 
     def test_list_tolerates_missing_rules(self):
         self.assertEqual(AuthorizationRulesResource(Recorder({})).list(), [])

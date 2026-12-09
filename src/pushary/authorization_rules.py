@@ -5,8 +5,10 @@ For Partners. Use your full-access key. A bound key cannot manage rules.
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence, cast
 from urllib.parse import quote
+
+from ._types import AuthorizationRule
 
 RequestFn = Callable[..., Dict[str, Any]]
 
@@ -32,12 +34,13 @@ class AuthorizationRulesResource:
     def __init__(self, request: RequestFn) -> None:
         self._request = request
 
-    def list(self) -> List[Dict[str, Any]]:
-        """Every rule on the site."""
+    def list(self, *, external_id: Optional[str] = None) -> List[AuthorizationRule]:
+        """Every rule on the site, or only the rules for one end user when ``external_id`` is given."""
 
-        result = self._request("GET", "/authorization-rules")
+        params = None if external_id is None else {"externalId": external_id}
+        result = self._request("GET", "/authorization-rules", params=params)
         rules = result.get("rules")
-        return rules if isinstance(rules, list) else []
+        return cast(List[AuthorizationRule], rules) if isinstance(rules, list) else []
 
     def create(
         self,
@@ -48,15 +51,20 @@ class AuthorizationRulesResource:
         description: Optional[str] = None,
         expires_in_seconds: Optional[int] = None,
         call_after_seconds: Optional[int] = None,
-    ) -> Dict[str, Any]:
+        external_id: Optional[str] = None,
+    ) -> AuthorizationRule:
         """Create a rule. ``effect`` is "allow", "deny" or "require_approval".
+
+        Pass ``external_id`` to make the rule for one enrolled end user. When one
+        of their rules names an action, only their rules decide it for them.
 
         On a "require_approval" rule, ``expires_in_seconds`` (60 to 86400) is how
         long the person has to answer, and ``call_after_seconds`` (60 to 3600) phones
         them if they have not. When time runs out, the action is not approved.
 
-        Raises ``PusharyError`` with status 400 for an invalid rule and 409 when
-        the site already holds 200 rules.
+        Raises ``PusharyError`` with status 400 for an invalid rule or an end user
+        who is not enrolled, and 409 when the site already holds 200 workspace
+        rules or the end user already has 50.
         """
 
         body: Dict[str, Any] = {
@@ -67,7 +75,9 @@ class AuthorizationRulesResource:
         }
         if description is not None:
             body["description"] = description
-        return self._request("POST", "/authorization-rules", body=body).get("rule", {})
+        if external_id is not None:
+            body["externalId"] = external_id
+        return cast(AuthorizationRule, self._request("POST", "/authorization-rules", body=body).get("rule", {}))
 
     def update(
         self,

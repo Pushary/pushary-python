@@ -145,3 +145,18 @@ class WebhookSecretResponse(TypedDict, total=False):
     """
 
     webhookSecret: str
+
+
+class AuthorizationRule(TypedDict):
+    """Shape returned by ``authorization_rules.list`` and ``authorization_rules.create``."""
+
+    id: str
+    toolPattern: str
+    effect: Literal["allow", "deny", "require_approval"]
+    conditions: List[dict]
+    description: Optional[str]
+    externalId: Optional[str]
+    """The end user this rule is for, or ``None`` for a workspace rule."""
+    enabled: bool
+    createdAt: str
+    updatedAt: str
