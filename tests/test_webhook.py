@@ -108,6 +108,20 @@ class ParseDecisionCallbackTests(unittest.TestCase):
             self.assertNotIn("answeredVia", parsed)
             self.assertNotIn("note", parsed)
 
+    def test_carries_who_answered(self):
+        for answered_by in (
+            {"kind": "end_user", "externalId": "customer-a"},
+            {"kind": "fallback", "externalId": "manager-7"},
+            {"kind": "fallback", "userId": "user_9"},
+        ):
+            parsed = parse_decision_callback(json.dumps({"correlationId": "c_1", "answer": "yes", "answeredBy": answered_by}))
+            self.assertEqual(parsed["answeredBy"], answered_by)
+
+    def test_drops_an_unreadable_answerer(self):
+        for answered_by in ({"kind": "end_user"}, {"kind": "end_user", "userId": "user_9"}, {"kind": "robot", "externalId": "x"}, {"kind": "fallback", "externalId": ""}, "end_user", ["end_user"], None):
+            parsed = parse_decision_callback(json.dumps({"correlationId": "c_1", "answer": "yes", "answeredBy": answered_by}))
+            self.assertNotIn("answeredBy", parsed)
+
     def test_rejects_non_json(self):
         self.assertIsNone(parse_decision_callback("not json"))
         self.assertIsNone(parse_decision_callback("[1,2,3]"))

@@ -175,6 +175,21 @@ DECISION_ANSWER_SOURCES = frozenset({
 DECISION_TYPES = ("confirm", "select", "input")
 
 
+def _answered_by_of(value: Any) -> Optional[Dict[str, str]]:
+    if not isinstance(value, dict):
+        return None
+    kind = value.get("kind")
+    external_id = _text_field(value, "externalId")
+    if kind == "end_user":
+        return {"kind": "end_user", "externalId": external_id} if external_id else None
+    if kind != "fallback":
+        return None
+    if external_id:
+        return {"kind": "fallback", "externalId": external_id}
+    user_id = _text_field(value, "userId")
+    return {"kind": "fallback", "userId": user_id} if user_id else None
+
+
 def parse_decision_callback(raw_body: Union[str, bytes]) -> Optional[Dict[str, Any]]:
     """Parse a verified decision callback body into a dict, or None if it is not one.
 
@@ -185,6 +200,9 @@ def parse_decision_callback(raw_body: Union[str, bytes]) -> Optional[Dict[str, A
     Since 2.9.0, ``answeredVia`` names where the answer came from ("voice_call"
     for a phone call) and ``note`` carries the end user's words when a condition
     they set on a call was recorded as a deny, whenever the server sends them.
+    ``answeredBy`` says who answered a decision for one end user: ``kind``
+    "end_user" or "fallback", with ``externalId`` or ``userId``. It is
+    absent when Pushary did not see which person answered.
     """
 
     try:
@@ -217,6 +235,9 @@ def parse_decision_callback(raw_body: Union[str, bytes]) -> Optional[Dict[str, A
     note = parsed.get("note")
     if isinstance(note, str):
         result["note"] = note
+    answered_by = _answered_by_of(parsed.get("answeredBy"))
+    if answered_by is not None:
+        result["answeredBy"] = answered_by
     return result
 
 

@@ -383,6 +383,7 @@ def pushary_webhook():
         abort(400)
     decision_id = payload["correlationId"]
     answer = payload.get("value")
+    answered_by = payload.get("answeredBy")  # end user or fallback person, when sent
     # Resume your work now that the human has answered.
     return "", 204
 ```
