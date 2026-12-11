@@ -14,6 +14,9 @@ from ._types import (
     CreatedDecisionStatus,
     Decision,
     DecisionAnswerSource,
+    DecisionMedia,
+    DecisionMediaLink,
+    DecisionMediaReference,
     DecisionStatus,
     DecisionType,
     EndUserCallStatus,
@@ -31,6 +34,7 @@ from .decisions import DecisionsResource
 from .end_users import EndUsersResource
 from .keys import KeysResource
 from .reminders import RemindersResource
+from ._media_upload import MEDIA_UPLOAD_FAILED, MEDIA_UPLOAD_TICKET_INVALID
 from .errors import PusharyError
 from .webhook import (
     DEFAULT_SIGNATURE_TOLERANCE_SECONDS,
@@ -45,7 +49,7 @@ from .webhook import (
     verify_webhook_signature,
 )
 
-__version__ = "2.18.0"
+__version__ = "2.19.0"
 
 __all__ = [
     "PusharyServer",
@@ -55,6 +59,8 @@ __all__ = [
     "KeysResource",
     "RemindersResource",
     "PusharyError",
+    "MEDIA_UPLOAD_FAILED",
+    "MEDIA_UPLOAD_TICKET_INVALID",
     "verify_webhook_signature",
     "verify_timestamped_webhook_signature",
     "parse_decision_callback",
@@ -69,6 +75,9 @@ __all__ = [
     "is_approved",
     "Decision",
     "DecisionAnswerSource",
+    "DecisionMedia",
+    "DecisionMediaLink",
+    "DecisionMediaReference",
     "EndUserCallStatus",
     "EndUserMessageResult",
     "AuthorizationRule",

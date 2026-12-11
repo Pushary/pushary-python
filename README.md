@@ -179,6 +179,30 @@ decision = pushary.decisions.create(
 )
 ```
 
+### Images and video
+
+On the Partner plan a decision can carry up to two images and one video
+(2.19.0 or later). `upload_media` reserves an upload, PUTs the bytes to the
+signed storage URL and returns `{"id", "label"}`. Pass a path or bytes.
+
+```python
+still = pushary.decisions.upload_media("spring-sale.png", content_type="image/png", label="Feed creative")
+cut = pushary.decisions.upload_media("spring-sale-15s.mp4", content_type="video/mp4", label="15 second cut")
+
+result = pushary.decisions.ask(
+    "Publish the Spring Sale ad to Instagram, budget $200?",
+    external_id="user_123",
+    images=[still],
+    video=cut,
+)
+```
+
+Images are PNG, JPEG or WebP up to 2 MiB. Video is MP4, WebM or QuickTime up
+to 32 MiB. Files expire 48 hours after upload. `get` returns signed links under
+`media` while the decision is pending or answered; they are bearer links, so
+keep them out of logs. A refused reservation raises `PusharyError` with the
+server's code in `body["code"]`, for example `media_budget_exhausted`.
+
 ### Poll for the answer
 
 If you did not wait, or the wait window closed before the human answered, poll

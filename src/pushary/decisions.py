@@ -15,6 +15,8 @@ from ._polling import (
     is_transient_poll_failure,
     pending_poll_delay_seconds,
 )
+from ._media_upload import MediaContent, upload_labeled_media
+from ._types import DecisionMediaReference
 from ._util import is_approved
 from .errors import PusharyError
 
@@ -24,6 +26,7 @@ RequestFn = Callable[..., Dict[str, Any]]
 # of this size until the decision resolves or the caller deadline passes.
 _POLL_WINDOW_SECONDS = 50
 _DEFAULT_ASK_TIMEOUT_SECONDS = 55.0
+_DECISION_MEDIA_RESERVATION_PATH = "/decisions/media"
 
 
 def _ask_status_of_polled_decision(polled: Dict[str, Any], previous: str) -> str:
@@ -70,6 +73,8 @@ class DecisionsResource:
         approval_url: Optional[bool] = None,
         escalate: Optional[Dict[str, Any]] = None,
         fallback: Optional[Dict[str, Any]] = None,
+        images: Optional[List[DecisionMediaReference]] = None,
+        video: Optional[DecisionMediaReference] = None,
         request_timeout_seconds: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Create a decision and ask one end-user to approve it.
@@ -101,6 +106,8 @@ class DecisionsResource:
         ``afterSeconds`` the matching rule's delay applies. Whoever answers first
         decides. A full-access key can send either target; a key bound to one end
         user can send only a ``team`` fallback.
+        ``images`` (up to two) and ``video`` (one) attach files from
+        :meth:`upload_media` (since 2.19.0, Partner plan).
 
         Returns a dict with ``decisionId``, ``pollUrl``, ``decisionPageUrl``, the
         current ``status``, and (for a decision addressed to an end-user)
@@ -135,6 +142,8 @@ class DecisionsResource:
             "approvalUrl": approval_url,
             "escalate": escalate,
             "fallback": fallback,
+            "images": images,
+            "video": video,
         }
         for key, value in optional.items():
             if value is not None:
@@ -166,6 +175,8 @@ class DecisionsResource:
         approval_url: Optional[bool] = None,
         escalate: Optional[Dict[str, Any]] = None,
         fallback: Optional[Dict[str, Any]] = None,
+        images: Optional[List[DecisionMediaReference]] = None,
+        video: Optional[DecisionMediaReference] = None,
         timeout_seconds: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Create a decision and block until the human answers or the deadline passes.
@@ -219,6 +230,8 @@ class DecisionsResource:
             approval_url=approval_url,
             escalate=escalate,
             fallback=fallback,
+            images=images,
+            video=video,
             idempotency_key=key,
             wait=False,
             request_timeout_seconds=budget or 65.0,
@@ -299,6 +312,22 @@ class DecisionsResource:
         """Cancel a still-open decision so it can no longer be answered."""
 
         return self._request("DELETE", f"/decisions/{_seg(decision_id)}")
+
+    def upload_media(self, content: MediaContent, *, content_type: str, label: str) -> DecisionMediaReference:
+        """Upload one image or video for a decision and return ``{"id", "label"}``.
+
+        ``content`` is the file's bytes or a path to it. ``content_type`` is
+        ``image/png``, ``image/jpeg`` or ``image/webp`` (up to 2 MiB), or
+        ``video/mp4``, ``video/webm`` or ``video/quicktime`` (up to 32 MiB), and
+        must match the file. Pass the result in ``images`` or ``video`` on
+        :meth:`create` or :meth:`ask`. Files expire 48 hours after upload.
+        Requires the Partner plan. Raises ``PusharyError``: a refused
+        reservation carries the server's ``code`` in ``body`` (for example
+        ``media_budget_exhausted``), a refused upload carries
+        ``media_upload_failed``.
+        """
+
+        return upload_labeled_media(self._request, _DECISION_MEDIA_RESERVATION_PATH, content, content_type, label)
 
     def get_webhook_secret(self) -> Dict[str, Any]:
         """Return the current webhook secret used to sign decision callbacks."""

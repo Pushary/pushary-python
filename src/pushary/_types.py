@@ -109,6 +109,27 @@ class CreateDecisionResponse(TypedDict, total=False):
     """The fallback person planned for this decision: ``status``, ``afterSeconds``, ``sendsAt`` and ``externalId`` or ``team``."""
 
 
+class DecisionMediaReference(TypedDict):
+    """An uploaded image or video to attach to a decision, from ``decisions.upload_media``."""
+
+    id: str
+    label: str
+
+
+class DecisionMediaLink(TypedDict):
+    """A labeled, signed link to one attached file. A bearer link: keep it out of logs."""
+
+    label: str
+    url: str
+
+
+class DecisionMedia(TypedDict, total=False):
+    """The images and video attached to a decision, while they have not expired."""
+
+    images: List[DecisionMediaLink]
+    video: DecisionMediaLink
+
+
 class Decision(TypedDict, total=False):
     """Shape returned by ``decisions.get``, the durable view of one decision.
 
@@ -135,6 +156,8 @@ class Decision(TypedDict, total=False):
     """The fallback person planned for this decision and where it stands (2.16.0 or later)."""
     answeredBy: Dict[str, str]
     """Who answered a decision for one end user: ``kind`` "end_user" or "fallback", with ``externalId`` or ``userId``."""
+    media: DecisionMedia
+    """Signed links to the attached images and video while the decision is pending or answered (2.19.0 or later)."""
 
 
 class CancelDecisionResponse(TypedDict, total=False):
