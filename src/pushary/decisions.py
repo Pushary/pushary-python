@@ -323,7 +323,8 @@ class DecisionsResource:
         :meth:`create` or :meth:`ask`. Files expire 48 hours after upload.
         Requires the Partner plan. Raises ``PusharyError``: a refused
         reservation carries the server's ``code`` in ``body`` (for example
-        ``media_budget_exhausted``), a refused upload carries
+        ``media_budget_exhausted``, or ``media_key_budget_exhausted`` when the
+        end user of a bound key spent their daily limit), a refused upload carries
         ``media_upload_failed``.
         """
 
