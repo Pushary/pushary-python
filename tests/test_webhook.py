@@ -102,6 +102,11 @@ class ParseDecisionCallbackTests(unittest.TestCase):
         self.assertEqual(parsed["answeredVia"], "voice_call")
         self.assertEqual(parsed["note"], "only after payday")
 
+    def test_carries_every_answer_origin_the_server_sends(self):
+        for via in ("telegram", "teams", "windows_app", "partner_app"):
+            parsed = parse_decision_callback(json.dumps({"correlationId": "c_1", "answer": "yes", "answeredVia": via}))
+            self.assertEqual(parsed["answeredVia"], via)
+
     def test_drops_unknown_or_malformed_answer_origin(self):
         for via in ('"carrier_pigeon"', "[1]", "{}", "3"):
             parsed = parse_decision_callback('{"correlationId":"c_1","answer":"no","answeredVia":%s,"note":4}' % via)
@@ -113,12 +118,13 @@ class ParseDecisionCallbackTests(unittest.TestCase):
             {"kind": "end_user", "externalId": "customer-a"},
             {"kind": "fallback", "externalId": "manager-7"},
             {"kind": "fallback", "userId": "user_9"},
+            {"kind": "partner_user", "partnerUserId": "user-123"},
         ):
             parsed = parse_decision_callback(json.dumps({"correlationId": "c_1", "answer": "yes", "answeredBy": answered_by}))
             self.assertEqual(parsed["answeredBy"], answered_by)
 
     def test_drops_an_unreadable_answerer(self):
-        for answered_by in ({"kind": "end_user"}, {"kind": "end_user", "userId": "user_9"}, {"kind": "robot", "externalId": "x"}, {"kind": "fallback", "externalId": ""}, "end_user", ["end_user"], None):
+        for answered_by in ({"kind": "end_user"}, {"kind": "end_user", "userId": "user_9"}, {"kind": "robot", "externalId": "x"}, {"kind": "fallback", "externalId": ""}, {"kind": "partner_user"}, {"kind": "partner_user", "partnerUserId": ""}, {"kind": "partner_user", "externalId": "x"}, "end_user", ["end_user"], None):
             parsed = parse_decision_callback(json.dumps({"correlationId": "c_1", "answer": "yes", "answeredBy": answered_by}))
             self.assertNotIn("answeredBy", parsed)
 

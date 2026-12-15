@@ -299,14 +299,23 @@ class DecisionsResource:
         params = {"wait": wait} if wait is not None else None
         return self._request("GET", f"/decisions/{_seg(decision_id)}", params=params, **({"timeout_seconds": request_timeout_seconds} if request_timeout_seconds is not None else {}))
 
-    def answer(self, decision_id: str, answer: str) -> Dict[str, Any]:
+    def answer(self, decision_id: str, answer: str, *, answered_by: Optional[str] = None) -> Dict[str, Any]:
         """Record an answer for a decision on the human's behalf.
 
         Useful when your own surface (not the Pushary decision page) collected
         the answer. Any waiting ``get`` or ``create`` call resolves immediately.
+        Pushary records the answer as coming from your app (``partner_app``).
+        Pass ``answered_by`` with your own id for the signed-in user who chose
+        it (1 to 64 characters, no slash, no control characters, no leading or
+        trailing spaces; an id, not an email address). Reads and webhooks then
+        return ``answeredBy: {"kind": "partner_user", "partnerUserId": ...}``.
+        The server refuses an invalid id with a 400 and records nothing.
         """
 
-        return self._request("POST", f"/decisions/{_seg(decision_id)}", body={"answer": answer})
+        body: Dict[str, Any] = {"answer": answer}
+        if answered_by is not None:
+            body["answeredBy"] = answered_by
+        return self._request("POST", f"/decisions/{_seg(decision_id)}", body=body)
 
     def cancel(self, decision_id: str) -> Dict[str, Any]:
         """Cancel a still-open decision so it can no longer be answered."""

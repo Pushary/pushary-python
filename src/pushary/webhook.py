@@ -169,6 +169,7 @@ def verify_timestamped_webhook_signature(
 DECISION_ANSWER_SOURCES = frozenset({
     "dashboard", "mobile_app", "mobile_background", "decide_page", "live_page",
     "answer_link", "inbox", "slack", "mac_app", "voice_call", "sandbox",
+    "telegram", "teams", "windows_app", "partner_app",
 })
 
 
@@ -180,6 +181,9 @@ def _answered_by_of(value: Any) -> Optional[Dict[str, str]]:
         return None
     kind = value.get("kind")
     external_id = _text_field(value, "externalId")
+    if kind == "partner_user":
+        partner_user_id = _text_field(value, "partnerUserId")
+        return {"kind": "partner_user", "partnerUserId": partner_user_id} if partner_user_id else None
     if kind == "end_user":
         return {"kind": "end_user", "externalId": external_id} if external_id else None
     if kind != "fallback":
@@ -201,8 +205,9 @@ def parse_decision_callback(raw_body: Union[str, bytes]) -> Optional[Dict[str, A
     for a phone call) and ``note`` carries the end user's words when a condition
     they set on a call was recorded as a deny, whenever the server sends them.
     ``answeredBy`` says who answered a decision for one end user: ``kind``
-    "end_user" or "fallback", with ``externalId`` or ``userId``. It is
-    absent when Pushary did not see which person answered.
+    "end_user" or "fallback", with ``externalId`` or ``userId``, or "partner_user"
+    with ``partnerUserId`` when your server passed ``answered_by`` to
+    ``decisions.answer``. It is absent when Pushary did not see which person answered.
     """
 
     try:

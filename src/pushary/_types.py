@@ -35,8 +35,10 @@ returns it.
 DecisionAnswerSource = Literal[
     "dashboard", "mobile_app", "mobile_background", "decide_page", "live_page",
     "answer_link", "inbox", "slack", "mac_app", "voice_call", "sandbox",
+    "telegram", "teams", "windows_app", "partner_app",
 ]
-"""Where an answer came from. ``voice_call`` is an answer given on a phone call."""
+"""Where an answer came from. ``voice_call`` is an answer given on a phone call. ``partner_app``
+(2.20.0 or later) is an answer your server recorded with ``decisions.answer``."""
 
 PhoneCallStatus = Literal["planned", "waiting_for_calling_hours"]
 
@@ -155,7 +157,9 @@ class Decision(TypedDict, total=False):
     fallback: Dict[str, Any]
     """The fallback person planned for this decision and where it stands (2.16.0 or later)."""
     answeredBy: Dict[str, str]
-    """Who answered a decision for one end user: ``kind`` "end_user" or "fallback", with ``externalId`` or ``userId``."""
+    """Who answered a decision for one end user: ``kind`` "end_user" or "fallback", with ``externalId`` or ``userId``.
+    ``kind`` "partner_user" with ``partnerUserId`` (2.20.0 or later) repeats the ``answered_by`` your
+    server passed to ``decisions.answer``: your claim, recorded and not checked."""
     media: DecisionMedia
     """Signed links to the attached images and video while the decision is pending or answered (2.19.0 or later)."""
 

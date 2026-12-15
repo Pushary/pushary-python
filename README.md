@@ -295,7 +295,8 @@ decision = pushary.decisions.create(
 # decision["fallback"]: {"status": "scheduled", "afterSeconds": 600, "sendsAt": ..., "externalId": "manager-7"}
 
 later = pushary.decisions.get(decision["decisionId"])
-# later["answeredBy"]: {"kind": "end_user", ...} or {"kind": "fallback", "externalId" or "userId": ...}
+# later["answeredBy"]: {"kind": "end_user", ...}, {"kind": "fallback", "externalId" or "userId": ...}
+#   or {"kind": "partner_user", "partnerUserId": ...} after decisions.answer(..., answered_by=...)
 ```
 
 A team target is `{"team": {"targetKind": "role", "targetRole": "admin"}}`. Your events
@@ -305,10 +306,13 @@ receive it and the question stays with the end user.
 ### Answer or cancel on their behalf
 
 If your own interface collected the answer, record it so any waiting call
-resolves. Cancel a decision to close it when it is no longer needed.
+resolves. Pushary records it as coming from your app (`partner_app`). Pass
+`answered_by` with your own id for the signed-in user who chose it; reads and
+webhooks then return `answeredBy: {"kind": "partner_user", "partnerUserId": ...}`.
+Cancel a decision to close it when it is no longer needed.
 
 ```python
-pushary.decisions.answer(decision["decisionId"], "yes")
+pushary.decisions.answer(decision["decisionId"], "yes", answered_by="user-123")
 
 pushary.decisions.cancel(decision["decisionId"])
 ```
@@ -407,7 +411,7 @@ def pushary_webhook():
         abort(400)
     decision_id = payload["correlationId"]
     answer = payload.get("value")
-    answered_by = payload.get("answeredBy")  # end user or fallback person, when sent
+    answered_by = payload.get("answeredBy")  # end user, fallback person or your own user, when sent
     # Resume your work now that the human has answered.
     return "", 204
 ```

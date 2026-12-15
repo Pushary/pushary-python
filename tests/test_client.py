@@ -149,6 +149,17 @@ class DecisionsResourceTests(unittest.TestCase):
         self.assertEqual(recorder.last["path"], "/decisions/d_1")
         self.assertEqual(recorder.last["body"], {"answer": "yes"})
 
+    def test_answer_sends_who_answered_in_your_app(self):
+        recorder = Recorder()
+        DecisionsResource(recorder).answer("d_1", "no", answered_by="user-123")
+        self.assertEqual(recorder.last["method"], "POST")
+        self.assertEqual(recorder.last["body"], {"answer": "no", "answeredBy": "user-123"})
+
+    def test_answer_without_answered_by_leaves_the_field_out(self):
+        recorder = Recorder()
+        DecisionsResource(recorder).answer("d_1", "yes", answered_by=None)
+        self.assertNotIn("answeredBy", recorder.last["body"])
+
     def test_cancel_deletes(self):
         recorder = Recorder()
         DecisionsResource(recorder).cancel("d_1")
