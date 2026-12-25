@@ -331,7 +331,7 @@ sent = pushary.end_users.message("user-123", title="Refund sent", body="Your ref
 # {"messageId": ..., "externalId": ..., "createdAt": ..., "idempotent": False, "pushedDevices": 1, "metered": True}
 ```
 
-The title can be up to 120 characters and the body up to 1,000. Each end user receives at most 20 messages an hour. Each message counts as one decision request. A retry with the same `idempotency_key` and content returns the first message with `idempotent` True and is not counted again. It is pushed again only if no device received the first push (`pushedDevices` 0). The message stays in the end user's inbox until your plan's retention ends.
+The title can be up to 120 characters and the body up to 1,000. Each end user receives at most 20 an hour, counted together with lead alerts and creatives. Each message counts as one decision request. A retry with the same `idempotency_key` and content returns the first message with `idempotent` True and is not counted again. It is pushed again only if no device received the first push (`pushedDevices` 0). The message stays in the end user's inbox until your plan's retention ends.
 
 ### Rules for your end users' actions
 
@@ -361,6 +361,11 @@ runs out, the action is not approved.
 
 It can also set `fallback_team` and `fallback_after_seconds` (2.16.0 or later): if
 the end user has not answered by then, those workspace members get the question too.
+
+Set `require_device_unlock=True` on the rule, or on one `decisions.create`, to ask
+for Face ID, a fingerprint or the passcode in the Pushary app before a yes counts
+(2.21.0 or later). The end user needs the Pushary phone app 1.0.99 or later. A no
+works from anywhere.
 
 Pass `external_id` on create to make a rule for one enrolled end user (2.15.0 or
 later). When one of their rules names an action, only their rules decide it for
@@ -433,6 +438,11 @@ connect events** under the URL, then call `parse_connection_event(request.data)`
 (2.11.0 or later). It returns both kinds, with `event` set to
 `enrollment.connected` or `enrollment.disconnected`. `parse_enrollment_event`
 keeps returning only disconnects.
+
+To learn when a question runs out of time with no answer, turn on **Also send an
+event when a question expires** under the URL, then call
+`parse_decision_expired_event(request.data)` (2.21.0 or later). An expired question is never an
+approval.
 
 `request.data` is the raw request body Flask captured, which is exactly what the
 signature was computed over. Do not re-serialize the parsed JSON before

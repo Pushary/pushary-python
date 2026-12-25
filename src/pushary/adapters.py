@@ -403,6 +403,11 @@ REFUSED_REPLAY = (
     "run again."
 )
 
+REFUSED_STOPPED = (
+    "This agent was stopped in Pushary, so this action was not run. "
+    "Stop what you are doing and end your turn."
+)
+
 
 def refused_permit(error: PusharyError) -> Optional[str]:
     """A permit refusal as the model reads it, or None if this was not a refusal.
@@ -414,10 +419,12 @@ def refused_permit(error: PusharyError) -> Optional[str]:
     """
 
     refusal = error.body.get("refusal")
-    if refusal not in ("not_authorized", "action_mismatch", "expired", "already_consumed"):
+    if refusal not in ("not_authorized", "action_mismatch", "expired", "already_consumed", "stopped"):
         return None
     if refusal == "already_consumed":
         return REFUSED_REPLAY
+    if refusal == "stopped":
+        return REFUSED_STOPPED
     return f"{error.message} Do not retry the same action."
 
 

@@ -96,6 +96,10 @@ class CreateDecisionResponse(TypedDict, total=False):
     decisionId: str
     question: str
     type: DecisionType
+    requireDeviceUnlock: bool
+    """True when a yes needs Face ID, a fingerprint or the passcode in the Pushary app. Absent otherwise."""
+    deviceUnlockReady: bool
+    """Whether this end user has opened a Pushary phone app that can do the check, 1.0.99 or later."""
     decisionPageUrl: str
     approvalUrl: str
     pollUrl: str

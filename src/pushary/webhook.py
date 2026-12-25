@@ -328,3 +328,41 @@ def parse_connection_event(raw_body: Union[str, bytes]) -> Optional[ConnectionEv
         "channel": channel,
         "occurredAt": occurred_at,
     }
+
+
+class DecisionExpiredEvent(TypedDict):
+    """A question to one of your end users ran out of time with no answer. Never an approval."""
+
+    event: Literal["decision.expired"]
+    eventId: str
+    decisionId: str
+    externalId: str
+    occurredAt: str
+
+
+def parse_decision_expired_event(raw_body: Union[str, bytes]) -> Optional[DecisionExpiredEvent]:
+    """Parse a verified events URL body into an expired question, or None.
+
+    Verify the signature FIRST with ``verify_timestamped_webhook_signature``. Retries repeat
+    the same ``eventId``.
+    """
+
+    try:
+        parsed = json.loads(raw_body)
+    except (ValueError, UnicodeDecodeError):
+        return None
+    if not isinstance(parsed, dict) or parsed.get("event") != "decision.expired":
+        return None
+    event_id = _text_field(parsed, "eventId")
+    decision_id = _text_field(parsed, "decisionId")
+    external_id = _text_field(parsed, "externalId")
+    occurred_at = _text_field(parsed, "occurredAt")
+    if event_id is None or decision_id is None or external_id is None or occurred_at is None:
+        return None
+    return {
+        "event": "decision.expired",
+        "eventId": event_id,
+        "decisionId": decision_id,
+        "externalId": external_id,
+        "occurredAt": occurred_at,
+    }

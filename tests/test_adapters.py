@@ -654,6 +654,29 @@ class ProtectTests(unittest.TestCase):
         self.assertEqual(ran, [])
         self.assertIn("does not match", outcome.reason)
 
+    def test_tells_an_agent_stopped_after_the_approval_to_end_its_turn(self):
+        client = FakeClient(
+            evaluation=evaluated(
+                verdict="allow", policy="refund.create", authorizationId="authz_1"
+            ),
+            consume_raises=PusharyError(
+                "The user stopped this agent. End your turn.",
+                status=409,
+                body={"refusal": "stopped", "stopped": True, "handoffAction": "stop"},
+            ),
+        )
+        ran = []
+        with WithFakeClient(client):
+            outcome = kernel.create_protect()(run=lambda: ran.append(1), **self.ACTION)
+        self.assertEqual(ran, [])
+        self.assertFalse(outcome.ok)
+        self.assertEqual(
+            outcome.reason,
+            "This agent was stopped in Pushary, so this action was not run. "
+            "Stop what you are doing and end your turn.",
+        )
+        self.assertEqual(client.receipt_calls, [])
+
     def test_does_not_run_the_action_when_the_permit_could_not_be_confirmed(self):
         # A transport failure is not a refusal, and it is not permission either.
         client = FakeClient(

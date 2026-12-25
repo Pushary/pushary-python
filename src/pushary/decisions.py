@@ -70,6 +70,7 @@ class DecisionsResource:
         idempotency_key: Optional[str] = None,
         powered_by: Optional[bool] = None,
         require_reachable: Optional[bool] = None,
+        require_device_unlock: Optional[bool] = None,
         approval_url: Optional[bool] = None,
         escalate: Optional[Dict[str, Any]] = None,
         fallback: Optional[Dict[str, Any]] = None,
@@ -95,6 +96,8 @@ class DecisionsResource:
         subscription, so an unreachable user fails fast rather than silently.
         ``approval_url``, when True with an ``external_id`` and a full-access key,
         adds a short-lived ``approvalUrl`` to the result that you deliver yourself.
+        ``require_device_unlock``, when True, asks for Face ID, a fingerprint or the
+        passcode in the Pushary app before a yes counts. A no works from anywhere.
         ``escalate`` decides whether an unanswered decision rings the end user
         (since 2.9.0): ``{"call": False}`` never calls, ``{"call": {"afterSeconds": N}}``
         rings N seconds (60 to 3600) after the decision opens. Leave it out to apply
@@ -139,6 +142,7 @@ class DecisionsResource:
             "idempotencyKey": idempotency_key,
             "poweredBy": powered_by,
             "requireReachable": require_reachable,
+            "requireDeviceUnlock": require_device_unlock,
             "approvalUrl": approval_url,
             "escalate": escalate,
             "fallback": fallback,
@@ -172,6 +176,7 @@ class DecisionsResource:
         powered_by: Optional[bool] = None,
         callback_url: Optional[str] = None,
         require_reachable: Optional[bool] = None,
+        require_device_unlock: Optional[bool] = None,
         approval_url: Optional[bool] = None,
         escalate: Optional[Dict[str, Any]] = None,
         fallback: Optional[Dict[str, Any]] = None,
@@ -227,6 +232,7 @@ class DecisionsResource:
             powered_by=powered_by,
             callback_url=callback_url,
             require_reachable=require_reachable,
+            require_device_unlock=require_device_unlock,
             approval_url=approval_url,
             escalate=escalate,
             fallback=fallback,
@@ -283,6 +289,8 @@ class DecisionsResource:
             "reachable": created.get("reachable"),
             "reachableChannels": created.get("reachableChannels"),
             "deviceCount": created.get("deviceCount"),
+            "requireDeviceUnlock": created.get("requireDeviceUnlock"),
+            "deviceUnlockReady": created.get("deviceUnlockReady"),
             **({"approvalUrl": created["approvalUrl"]} if created.get("approvalUrl") else {}),
             **_phone_call_plan_of(created),
             **answer_origin,

@@ -133,6 +133,16 @@ class AuthorizationRulesResourceTests(unittest.TestCase):
         self.assertEqual(recorder.last["body"]["fallbackAfterSeconds"], 600)
         self.assertEqual(recorder.last["body"]["fallbackTeam"], team)
 
+    def test_create_and_update_send_the_device_check(self):
+        recorder = Recorder({"rule": STORED_RULE})
+        rules = AuthorizationRulesResource(recorder)
+        rules.create("refund.create", "require_approval", require_device_unlock=True)
+        self.assertIs(recorder.last["body"]["requireDeviceUnlock"], True)
+        rules.update("rule-1", tool_pattern="refund.create", effect="require_approval", conditions=[], require_device_unlock=True)
+        self.assertIs(recorder.last["body"]["requireDeviceUnlock"], True)
+        rules.create("refund.create", "require_approval")
+        self.assertNotIn("requireDeviceUnlock", recorder.last["body"])
+
     def test_update_keeps_the_fallback_when_given(self):
         recorder = Recorder({"rule": STORED_RULE})
         AuthorizationRulesResource(recorder).update(

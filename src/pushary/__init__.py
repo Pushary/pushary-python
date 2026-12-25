@@ -41,15 +41,17 @@ from .webhook import (
     SIGNATURE_HEADER,
     TIMESTAMPED_SIGNATURE_HEADER,
     ConnectionEvent,
+    DecisionExpiredEvent,
     EnrollmentEvent,
     parse_decision_callback,
     parse_connection_event,
+    parse_decision_expired_event,
     parse_enrollment_event,
     verify_timestamped_webhook_signature,
     verify_webhook_signature,
 )
 
-__version__ = "2.20.1"
+__version__ = "2.21.0"
 
 __all__ = [
     "PusharyServer",
@@ -66,6 +68,8 @@ __all__ = [
     "parse_decision_callback",
     "parse_enrollment_event",
     "parse_connection_event",
+    "parse_decision_expired_event",
+    "DecisionExpiredEvent",
     "ConnectionEvent",
     "EnrollmentEvent",
     "SIGNATURE_HEADER",

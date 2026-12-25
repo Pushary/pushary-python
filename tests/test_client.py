@@ -206,6 +206,8 @@ class DecisionsResourceTests(unittest.TestCase):
                 "reachable": True,
                 "reachableChannels": 2,
                 "deviceCount": 3,
+                "requireDeviceUnlock": True,
+                "deviceUnlockReady": False,
             }
         )
         result = DecisionsResource(recorder).ask("Ship it?", external_id="user_9")
@@ -213,6 +215,7 @@ class DecisionsResourceTests(unittest.TestCase):
         self.assertTrue(result["reachable"])
         self.assertEqual(result["reachableChannels"], 2)
         self.assertEqual(result["deviceCount"], 3)
+        self.assertEqual((result["requireDeviceUnlock"], result["deviceUnlockReady"]), (True, False))
 
 
 class KeysResourceTests(unittest.TestCase):
