@@ -169,7 +169,7 @@ def verify_timestamped_webhook_signature(
 DECISION_ANSWER_SOURCES = frozenset({
     "dashboard", "mobile_app", "mobile_background", "decide_page", "live_page",
     "answer_link", "inbox", "slack", "mac_app", "voice_call", "sandbox",
-    "telegram", "teams", "windows_app", "partner_app",
+    "telegram", "teams", "windows_app", "linux_app", "partner_app",
 })
 
 

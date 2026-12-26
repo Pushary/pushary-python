@@ -103,7 +103,7 @@ class ParseDecisionCallbackTests(unittest.TestCase):
         self.assertEqual(parsed["note"], "only after payday")
 
     def test_carries_every_answer_origin_the_server_sends(self):
-        for via in ("telegram", "teams", "windows_app", "partner_app"):
+        for via in ("telegram", "teams", "windows_app", "linux_app", "partner_app"):
             parsed = parse_decision_callback(json.dumps({"correlationId": "c_1", "answer": "yes", "answeredVia": via}))
             self.assertEqual(parsed["answeredVia"], via)
 

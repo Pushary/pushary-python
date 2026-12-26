@@ -35,7 +35,7 @@ returns it.
 DecisionAnswerSource = Literal[
     "dashboard", "mobile_app", "mobile_background", "decide_page", "live_page",
     "answer_link", "inbox", "slack", "mac_app", "voice_call", "sandbox",
-    "telegram", "teams", "windows_app", "partner_app",
+    "telegram", "teams", "windows_app", "linux_app", "partner_app",
 ]
 """Where an answer came from. ``voice_call`` is an answer given on a phone call. ``partner_app``
 (2.20.0 or later) is an answer your server recorded with ``decisions.answer``."""
