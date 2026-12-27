@@ -90,7 +90,9 @@ class CreateDecisionResponse(TypedDict, total=False):
     you to poll ``pollUrl`` if it did not.
 
     On ``status`` "stopped" the ``decisionId`` names no stored decision, so there
-    is nothing to poll, answer or cancel, and ``handoffAction`` is "stop".
+    is nothing to poll, answer or cancel, and ``handoffAction`` is "stop". A create
+    that waited can also return ``cancelled`` with ``handoffAction`` "stop" when the
+    agent was stopped before the answer counted.
     """
 
     decisionId: str
@@ -107,6 +109,12 @@ class CreateDecisionResponse(TypedDict, total=False):
     status: CreatedDecisionStatus
     answered: bool
     value: Optional[str]
+    answeredAt: Optional[str]
+    """When the question was answered. On a create that waited and on an idempotent replay (2.22.0 or later)."""
+    answeredVia: Optional[DecisionAnswerSource]
+    """Where the answer came from. On a create that waited and on an idempotent replay (2.22.0 or later)."""
+    note: Optional[str]
+    """The person's own words with the answer. They never turn a no into a yes (2.22.0 or later)."""
     hint: str
     handoffAction: Literal["stop"]
     phoneCall: PlannedPhoneCall
