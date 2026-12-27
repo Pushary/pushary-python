@@ -8,6 +8,7 @@ instance across calls.
 from __future__ import annotations
 
 import json
+import re
 import time
 import urllib.error
 import urllib.request
@@ -32,6 +33,8 @@ DEFAULT_TIMEOUT_SECONDS = 65.0
 
 _SETTINGS_URL = "https://pushary.com/dashboard/agent/settings"
 
+_PRINTABLE_WITHOUT_SPACES = re.compile(r"[\x21-\x7e]+")
+
 
 class PusharyServer:
     """Client for the Pushary human-in-the-loop decisions API.
@@ -41,16 +44,17 @@ class PusharyServer:
         base_url: Override the API base URL. Defaults to the public endpoint.
 
     Raises:
-        ValueError: If the API key is empty or is missing the secret half.
+        ValueError: If the API key is empty, is missing the secret half, or has a
+            space, a line break or another character that no key has.
     """
 
     def __init__(self, api_key: str, base_url: Optional[str] = None) -> None:
-        self._validate_api_key(api_key)
+        usable_key = self._usable_api_key(api_key)
 
         self._base_url = (base_url or DEFAULT_BASE_URL).rstrip("/")
         self._headers: Dict[str, str] = {
             "Content-Type": "application/json",
-            "Authorization": f"Bearer {api_key}",
+            "Authorization": f"Bearer {usable_key}",
         }
         self._timeout = DEFAULT_TIMEOUT_SECONDS
         self.decisions = DecisionsResource(self._request)
@@ -258,7 +262,8 @@ class PusharyServer:
         )
 
     @staticmethod
-    def _validate_api_key(api_key: str) -> None:
+    def _usable_api_key(configured_key: str) -> str:
+        api_key = configured_key.strip() if configured_key else ""
         if not api_key:
             raise ValueError(
                 f"API key is required. Get your API key from {_SETTINGS_URL}"
@@ -268,6 +273,12 @@ class PusharyServer:
                 "Invalid API key format. Use the full API key (pk_xxx.xxx). "
                 f"Get your API key from {_SETTINGS_URL}"
             )
+        if not _PRINTABLE_WITHOUT_SPACES.fullmatch(api_key):
+            raise ValueError(
+                "The API key has a space, a line break or another character that no key has. "
+                f"Copy it again from {_SETTINGS_URL}"
+            )
+        return api_key
 
     def _request(
         self,

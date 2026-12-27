@@ -35,6 +35,31 @@ class Recorder:
 
 
 class ApiKeyValidationTests(unittest.TestCase):
+    def test_refuses_a_badly_pasted_key_without_repeating_it(self) -> None:
+        for key in ("pk_fake.sk_fa\nke", "pk_fake.sk_fa\r\nke", "pk_fake.sk_fa ke", "pk_fake.sk_fa\u2026ke"):
+            with self.subTest(key=key):
+                with self.assertRaises(ValueError) as raised:
+                    PusharyServer(api_key=key, base_url="http://127.0.0.1:9").decisions.get("decision")
+                self.assertIn("API key", str(raised.exception))
+                self.assertNotIn("sk_fa", str(raised.exception))
+                self.assertNotIn("pk_fake", str(raised.exception))
+
+    def test_uses_a_key_without_the_blank_space_around_it(self) -> None:
+        sent = []
+
+        def refuse(request, *args, **kwargs):
+            sent.append(request.get_header("Authorization"))
+            raise urllib.error.URLError("not reachable")
+
+        for key in ("pk_fake.sk_fake\n", "  pk_fake.sk_fake\r\n"):
+            with mock.patch("urllib.request.urlopen", refuse), self.assertRaises(PusharyError):
+                PusharyServer(api_key=key).decisions.get("decision")
+        self.assertEqual(sent, ["Bearer pk_fake.sk_fake"] * 2)
+
+    def test_counts_blank_space_as_a_missing_key(self) -> None:
+        with self.assertRaisesRegex(ValueError, "API key is required"):
+            PusharyServer(api_key=" \n")
+
     def test_empty_key_raises_value_error(self):
         with self.assertRaises(ValueError) as ctx:
             PusharyServer(api_key="")
