@@ -195,15 +195,47 @@ class PusharyServer:
             "authorizationId": None,
         }
 
-    def enroll(self, external_id: str) -> Dict[str, Any]:
+    def enroll(
+        self,
+        external_id: str,
+        *,
+        label: Optional[str] = None,
+        confirm_device: Optional[bool] = None,
+        expires_in_seconds: Optional[int] = None,
+        phone: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """Connect one of your end-users' phones (keyless, no account for them).
 
         Returns a dict with a single-use ``universalLink`` to show the user; one
         tap turns on approvals. Call once per end-user and cache the enrollment,
         not the link, which is single-use and expires. Requires the Partner plan.
+
+        Args:
+            external_id: Your own id for the user.
+            label: Names this connection beside your company name in the phone
+                app, for a person connected to you more than once. One line, up
+                to 60 characters. Anything else raises :class:`PusharyError`
+                with ``status`` 400 and ``body["code"]`` "invalid_label".
+            confirm_device: True holds the device that opens the link until you
+                confirm it, so a forwarded link receives no decisions. List the
+                devices with ``GET /end-users/{external_id}/devices`` and confirm
+                one with ``POST /end-users/{external_id}/devices/{device_id}/confirm``.
+            expires_in_seconds: How long the link works, a whole number from 60
+                to 86400. The server ignores any other value and the link lasts
+                86400 seconds. The result's ``expiresInSeconds`` says which.
+            phone: The user's number in international form, offered to them
+                unconfirmed in the phone app for phone calls.
         """
 
-        return self._request("POST", "/enroll", body={"externalId": external_id})
+        options: Dict[str, Any] = {
+            "label": label,
+            "confirmDevice": confirm_device,
+            "expiresInSeconds": expires_in_seconds,
+            "phone": phone,
+        }
+        body: Dict[str, Any] = {"externalId": external_id}
+        body.update({key: value for key, value in options.items() if value is not None})
+        return self._request("POST", "/enroll", body=body)
 
     def consume_authorization(
         self,

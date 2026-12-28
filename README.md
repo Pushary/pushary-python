@@ -86,6 +86,33 @@ until the person answers or the deadline passes (default 55 seconds). `approved`
 declined, expired, or unanswered decision safely blocks the action. For longer
 waits or your own resume logic, use `create` plus a webhook or `get` below.
 
+### Options for the connect link
+
+`enroll` takes these keyword arguments (2.23.0 or later):
+
+```python
+enrolled = pushary.enroll(
+    "user_123",
+    label="Café Milano",      # shown beside your company name in the phone app
+    confirm_device=True,      # the device waits until you confirm it
+    expires_in_seconds=600,   # 60 to 86400, default 86400
+)
+```
+
+Use `label` when one person can be connected to you more than once, such as an
+agency's client with two businesses. It is one line of up to 60 characters.
+Anything else raises a `PusharyError` with status 400. Older app
+versions do not show it. `phone` offers the user's number to them in the app, unconfirmed.
+
+A device that opened a `confirm_device` link receives nothing until your backend
+confirms it over REST, with the same API key:
+
+- `GET https://pushary.com/api/v1/server/end-users/{externalId}/devices` lists the devices.
+- `POST https://pushary.com/api/v1/server/end-users/{externalId}/devices/{deviceId}/confirm` confirms one.
+
+An `expires_in_seconds` outside 60 to 86400 is ignored and the link lasts 24
+hours. `enrolled["expiresInSeconds"]` says how long it really lasts.
+
 ## Framework recipes
 
 ### StepFun

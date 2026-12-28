@@ -87,6 +87,43 @@ class ApiKeyValidationTests(unittest.TestCase):
         self.assertEqual(client._headers["Content-Type"], "application/json")
 
 
+class EnrollTests(unittest.TestCase):
+    def sent_body(self, *args, **options):
+        client = PusharyServer(api_key=VALID_KEY)
+        recorder = Recorder({"universalLink": "https://pushary.com/e/link"})
+        with mock.patch.object(client, "_request", recorder):
+            client.enroll(*args, **options)
+        self.assertEqual((recorder.last["method"], recorder.last["path"]), ("POST", "/enroll"))
+        return recorder.last["body"]
+
+    def test_sends_only_the_id_without_options(self):
+        self.assertEqual(self.sent_body("user_123"), {"externalId": "user_123"})
+
+    def test_sends_every_option_under_its_api_name(self):
+        self.assertEqual(
+            self.sent_body(
+                "user_123",
+                label="Café Milano",
+                confirm_device=True,
+                expires_in_seconds=600,
+                phone="+4915123456789",
+            ),
+            {
+                "externalId": "user_123",
+                "label": "Café Milano",
+                "confirmDevice": True,
+                "expiresInSeconds": 600,
+                "phone": "+4915123456789",
+            },
+        )
+
+    def test_sends_values_the_server_must_refuse_or_read_as_no(self):
+        self.assertEqual(
+            self.sent_body("user_123", label="", confirm_device=False),
+            {"externalId": "user_123", "label": "", "confirmDevice": False},
+        )
+
+
 class DecisionsResourceTests(unittest.TestCase):
     def test_presentation_reaches_the_wire_from_create_and_ask(self):
         recorder = Recorder({"decisionId": "d1", "status": "pending", "answered": False})
