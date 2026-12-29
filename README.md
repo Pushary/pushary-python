@@ -92,15 +92,19 @@ waits or your own resume logic, use `create` plus a webhook or `get` below.
 
 ```python
 enrolled = pushary.enroll(
-    "user_123",
+    "user_123:cafe-milano",
     label="Café Milano",      # shown beside your company name in the phone app
     confirm_device=True,      # the device waits until you confirm it
     expires_in_seconds=600,   # 60 to 86400, default 86400
 )
 ```
 
-Use `label` when one person can be connected to you more than once, such as an
-agency's client with two businesses. It is one line of up to 60 characters.
+Use `label` when one person approves for more than one business. Give each
+business its own end user ID and use it for that business's links and decisions.
+A second link for the same ID on the same phone only renames the connection.
+Two IDs stay connected side by side in the phone app. A browser holds one
+connection to your product, so the second link moves it to that business.
+The label is one line of up to 60 characters.
 Anything else raises a `PusharyError` with status 400. Older app
 versions do not show it. `phone` offers the user's number to them in the app, unconfirmed.
 

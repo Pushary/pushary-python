@@ -213,8 +213,10 @@ class PusharyServer:
         Args:
             external_id: Your own id for the user.
             label: Names this connection beside your company name in the phone
-                app, for a person connected to you more than once. One line, up
-                to 60 characters. Anything else raises :class:`PusharyError`
+                app, for a person who approves for more than one business. Give
+                each business its own ``external_id``: a second link for the
+                same id on the same phone only renames the connection. One line,
+                up to 60 characters. Anything else raises :class:`PusharyError`
                 with ``status`` 400 and ``body["code"]`` "invalid_label".
             confirm_device: True holds the device that opens the link until you
                 confirm it, so a forwarded link receives no decisions. List the
