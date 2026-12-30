@@ -475,6 +475,12 @@ event when a question expires** under the URL, then call
 `parse_decision_expired_event(request.data)` (2.21.0 or later). An expired question is never an
 approval.
 
+To show approvals in your own app, turn on **Also send events when a question opens and
+closes** under the URL, then call `parse_decision_lifecycle_event(request.data)` (2.24.0 or
+later). It returns `decision.requested` when a question starts waiting and `decision.closed`
+when it is answered, cancelled or expires. Neither holds the question or the answer, so read
+the decision before you act.
+
 `request.data` is the raw request body Flask captured, which is exactly what the
 signature was computed over. Do not re-serialize the parsed JSON before
 verifying.

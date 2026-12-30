@@ -367,3 +367,71 @@ def parse_decision_expired_event(raw_body: Union[str, bytes]) -> Optional[Decisi
         "externalId": external_id,
         "occurredAt": occurred_at,
     }
+
+
+class DecisionRequestedEvent(TypedDict):
+    """A question to one of your end users started waiting. Read it with ``decisions.get``."""
+
+    event: Literal["decision.requested"]
+    eventId: str
+    decisionId: str
+    externalId: str
+    occurredAt: str
+    expiresAt: Optional[str]
+
+
+class DecisionClosedEvent(TypedDict):
+    """A question to one of your end users stopped waiting. Never an approval: answered can be a no."""
+
+    event: Literal["decision.closed"]
+    eventId: str
+    decisionId: str
+    externalId: str
+    occurredAt: str
+    outcome: Literal["answered", "cancelled", "expired"]
+
+
+def parse_decision_lifecycle_event(
+    raw_body: Union[str, bytes],
+) -> Optional[Union[DecisionRequestedEvent, DecisionClosedEvent]]:
+    """Parse a verified events URL body into a question that opened or closed, or None.
+
+    Verify the signature FIRST with ``verify_timestamped_webhook_signature``. Retries repeat
+    the same ``eventId``.
+    """
+
+    try:
+        parsed = json.loads(raw_body)
+    except (ValueError, UnicodeDecodeError):
+        return None
+    if not isinstance(parsed, dict):
+        return None
+    event_id = _text_field(parsed, "eventId")
+    decision_id = _text_field(parsed, "decisionId")
+    external_id = _text_field(parsed, "externalId")
+    occurred_at = _text_field(parsed, "occurredAt")
+    if event_id is None or decision_id is None or external_id is None or occurred_at is None:
+        return None
+    if parsed.get("event") == "decision.requested":
+        expires_at = _text_field(parsed, "expiresAt")
+        if expires_at is None and ("expiresAt" not in parsed or parsed["expiresAt"] is not None):
+            return None
+        return {
+            "event": "decision.requested",
+            "eventId": event_id,
+            "decisionId": decision_id,
+            "externalId": external_id,
+            "occurredAt": occurred_at,
+            "expiresAt": expires_at,
+        }
+    outcome = parsed.get("outcome")
+    if parsed.get("event") != "decision.closed" or outcome not in ("answered", "cancelled", "expired"):
+        return None
+    return {
+        "event": "decision.closed",
+        "eventId": event_id,
+        "decisionId": decision_id,
+        "externalId": external_id,
+        "occurredAt": occurred_at,
+        "outcome": outcome,
+    }
